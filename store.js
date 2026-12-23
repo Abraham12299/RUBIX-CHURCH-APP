@@ -1,0 +1,48 @@
+// RUBIX CHURCH APP: saving. Everything is kept in this browser; on claude.ai it is also kept in the person's private space.
+(() => {
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+function open(key,defaults,onRemote){
+  const box=read(key)||{at:0,synced:false,data:null};
+  const api={data:Object.assign(structuredClone(defaults),box.data||{}),fresh:!box.data};
+  let ref=null,ready=false,timer=0,busy=false,again=false;
+  async function push(){
+    if(!ready||!ref) return; if(busy){again=true;return}
+    busy=true;
+    try{await ref.set({at:box.at,json:JSON.stringify(api.data)});box.synced=true;write(key,{...box,data:api.data})}catch{}
+    busy=false; if(again){again=false;push()}
+  }
+  api.save=()=>{box.at=Date.now();write(key,{...box,data:api.data});clearTimeout(timer);timer=setTimeout(push,1200)};
+  (async()=>{
+    if(!window.claude?.use) return;
+    try{
+      const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]); if(!db||!user) return;
+      const id=await user.id(); if(!id) return;
+      ref=db.doc('data/users/'+id+'/'+key);
+      const s=await ref.get();
+      if(!s.exists&&s.metadata?.fromCache) return;
+      if(s.exists){const d=s.data(); if(d.at>box.at||!box.synced){api.data=Object.assign(structuredClone(defaults),JSON.parse(d.json));box.at=d.at;box.synced=true;write(key,{...box,data:api.data});ready=true;onRemote?.();return}}
+      ready=true; if(box.at) push();
+    }catch{}
+  })();
+  return api;
+}
+// Pictures, videos, audio and imported Bibles
+let dbp;
+const idb=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open('rubix-church',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const r=f(d.transaction('files',m).objectStore('files'));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})};
+const urls=new Map();
+const files={put:(k,v)=>tx('readwrite',s=>s.put(v,k)),get:k=>tx('readonly',s=>s.get(k)),del:k=>{urls.delete(k);return tx('readwrite',s=>s.delete(k))},
+  async url(k){if(!urls.has(k)){const b=await files.get(k).catch(()=>null);if(!b)return'';urls.set(k,URL.createObjectURL(b))}return urls.get(k)}};
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+// Save a file to the device. Returns false when the page is not allowed to.
+async function download(name,data,type='text/plain'){
+  if(window.claude?.use){try{const d=await claude.use('downloads');if(!d)return false;await d.save({filename:name,data:data instanceof Blob?data:new Blob([data],{type})});return true}catch{return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;a.click();return true;
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+window.Rubix={open,files,load,download,esc,uid,today,hosted:!!window.claude};
+if('serviceWorker'in navigator&&location.protocol==='https:'&&!window.claude&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
