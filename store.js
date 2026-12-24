@@ -43,6 +43,12 @@ async function download(name,data,type='text/plain'){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-window.Rubix={open,files,load,download,esc,uid,today,hosted:!!window.claude};
+// Set by the choice page, so each app can offer a way back to it.
+const leave=()=>window.RUBIX_LEAVE?window.RUBIX_LEAVE():location.href='../#choose';
+const hub=()=>{if(window.RUBIX_LEAVE)return true;try{return !window.claude&&!!localStorage.getItem('rubix-hub')}catch{return false}};
+// Bibles that come with the app. Each one is loaded the first time it is needed.
+const BIBLES={KJV:'King James Version',BSB:'Berean Standard Bible',WEB:'World English Bible',ASV:'American Standard Version',YLT:"Young's Literal Translation"},coming={};
+const bible=v=>!BIBLES[v]||window.RUBIX_BIBLE?.[v]?Promise.resolve():coming[v]??=load('bible/'+v.toLowerCase()+'.js').catch(e=>{delete coming[v];throw e});
+window.Rubix={BIBLES,bible,hub,leave,open,files,load,download,esc,uid,today,hosted:!!window.claude};
 if('serviceWorker'in navigator&&location.protocol==='https:'&&!window.claude&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

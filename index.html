@@ -2,99 +2,75 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>RUBIX CHURCH APP: Media Team</title>
-<meta name="claude:search" content="Church media presentation software for the projection desk. It listens to the preacher, finds the scripture and puts it on the projector with one key. Dark control room with lime buttons, preview and live screens, song slides, order of service, media library, countdowns and stage display. Similar to ProPresenter or EasyWorship.">
+<title>RUBIX CHURCH APP</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
-<style>
-:root{color-scheme:dark;--bg:#0B0C0A;--panel:#151713;--line:#2A2D26;--ink:#F4F6EF;--dim:#A3A89A;--lime:#BFFF00;--red:#FF3B30}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.15}h2{font-size:24px}h3{font-size:16px}
-button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#1D201A;cursor:pointer;font-weight:500}
-button:hover{background:#282C23}button:disabled{opacity:.4;cursor:default}
-button.go,button.on{background:var(--lime);border-color:var(--lime);color:#000;font-weight:600}
-button.bare{background:none;border-color:transparent;color:var(--dim)}button.bare:hover{color:var(--ink)}
-:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
-input,select,textarea{width:100%;min-height:44px;padding:8px 12px;background:#0F110D;border:1px solid var(--line);border-radius:8px;font-size:16px}
-textarea{resize:vertical;line-height:1.5}label{display:block;color:var(--dim);font-size:14px}label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
-kbd{font:600 12px Inter,sans-serif;opacity:.65;margin-left:6px}
-.row{display:flex;gap:8px;align-items:center}.wrap{flex-wrap:wrap}.grow{flex:1}.dim{color:var(--dim)}.small{font-size:13px}[hidden]{display:none!important}
-.check{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:15px}.check input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--lime)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
-/* slides: one drawing for preview, live, projector and stage */
-.slide{position:relative;aspect-ratio:16/9;container-type:inline-size;background:#000;color:#fff;overflow:hidden;width:100%}
-.slide>.in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:4cqw 6cqw;gap:2cqw}
-.slide .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.slide .bg+.in{background:rgba(0,0,0,.5)}
-.slide .t{white-space:pre-line;font-weight:600;line-height:1.24;text-wrap:balance}
-.slide .f{font-size:2.4cqw;color:#ffffffc4;font-weight:500}
-.slide .two{display:grid;grid-template-columns:1fr 1fr;width:100%;align-items:center}.slide .two>div{padding:0 2.5cqw}.slide .two>div+div{border-left:.2cqw solid #ffffff55}
-.slide .two .f{margin-top:1.6cqw}
-.slide.lower>.in{top:auto;padding:2cqw 4cqw;gap:.7cqw;background:#000000d9;text-align:left;align-items:flex-start;min-height:24%}
-.slide.key{background:#00B140}
-.slide .big{font:800 15cqw/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
-.slide .title{font:800 7cqw/1.08 Archivo,sans-serif;text-wrap:balance}.slide .body{font-size:3.4cqw;white-space:pre-line}
-.slide .mark{font:800 6.4cqw/1.05 Archivo,sans-serif}.slide .bar{width:11cqw;height:1cqw;background:var(--lime)}
-@keyframes fade{from{opacity:0}}@keyframes slidein{from{transform:translateX(100%)}}
-.fx-fade>*{animation:fade .35s}.fx-slide>*{animation:slidein .35s ease-out}
-.full{position:fixed;inset:0;background:#000;display:grid;place-items:center;z-index:50}.full .slide{width:min(100vw,177.78vh)}
-.stage{position:fixed;inset:0;background:#000;color:#fff;display:grid;grid-template-rows:1fr auto auto;padding:4vmin;gap:3vmin}
-.stage .now{font-size:clamp(26px,6.2vmin,90px);font-weight:600;line-height:1.25;white-space:pre-line;overflow:hidden;align-self:center}
-.stage .nxt{font-size:clamp(18px,3.4vmin,50px);color:#ffffff99;white-space:pre-line;max-height:24vh;overflow:hidden;border-top:1px solid #444;padding-top:2vmin}
-.stage .clock{display:flex;justify-content:space-between;align-items:end;font:800 clamp(44px,14vmin,200px)/1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums}.stage .clock small{font-size:.35em;color:#ffffff99}.stage .over{color:var(--red)}
+<meta name="claude:search" content="Church app with a first page where people choose Media Team or Personal. Media Team runs the church screen: it finds scriptures as the preacher speaks and sends them to the projector. Personal is a private notebook for the phone with sermon notes, prophecies, testimonies, prayers, journeys and giving. Black, white and lime.">
+<link rel="stylesheet" href="fonts.css">
+<style id="hubcss">
+:root{color-scheme:light;--bg:#FFF;--ink:#000;--dim:#444939;--line:#C5C9B4;--out:#5C604F;--soft:#EFF3DD;--goline:#000}
+:root.dark{color-scheme:dark;--bg:#0B0C0A;--ink:#F4F6EF;--dim:#B4B8A9;--line:#363A2F;--out:#8D927F;--soft:#1A1D16;--goline:#BFFF00}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,system-ui,sans-serif;}#hub{min-height:100dvh;display:flex;flex-direction:column}
+header,main,footer{width:100%;max-width:1180px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding-block:18px}header b{font:700 18px Archivo,Inter,sans-serif}
+#mode{width:50px;height:50px;border:1px solid var(--out);border-radius:12px;background:var(--soft);color:inherit;display:grid;place-items:center;cursor:pointer}
+h1,h2{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.12}h1{font-size:clamp(32px,4.6vw,50px);letter-spacing:-.015em;margin:8px 0 26px}h2{font-size:28px}
+main{flex:1;display:flex;flex-direction:column}
+#two{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+#two a{display:flex;flex-direction:column;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--soft)}#two a:hover{border-color:var(--out)}
+.pic{height:clamp(210px,36vh,370px);overflow:hidden;padding:24px 24px 0;display:flex;justify-content:center;border-bottom:1px solid var(--line)}
+.pic img{display:block;border:1px solid var(--out);border-bottom:0;border-radius:12px 12px 0 0;object-fit:cover;object-position:top;height:100%}.m .pic img{width:100%}.p .pic img{width:min(270px,100%)}
+.dk,.dark .lt{display:none!important}.dark .dk{display:block!important}
+.tx{padding:22px 24px 24px;display:flex;flex-direction:column;gap:8px;flex:1;background:var(--bg)}p{margin:0;color:var(--dim)}
+.btn{margin-top:auto;min-height:60px;border:1px solid var(--out);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;font:700 19px Archivo,Inter,sans-serif;position:relative;top:8px;margin-bottom:8px}
+.pick .btn{background:#BFFF00;color:#000;border-color:var(--goline)}
+label{display:inline-flex;gap:14px;align-items:center;min-height:60px;margin:14px 0 20px;cursor:pointer}input{width:26px;height:26px;margin:0;accent-color:#5C7A00}.dark input{accent-color:#BFFF00}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media(max-width:760px){header,main{padding-inline:18px}h1{margin:0 0 18px}#two{grid-template-columns:1fr;gap:16px}.p{order:-1}.pic{height:178px;padding:18px 18px 0}.tx{padding:16px 18px}h2{font-size:25px}}
 </style>
 </head>
 <body>
-<style>
-#app{display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
-header{display:flex;gap:16px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
-header h1{font-size:17px;white-space:nowrap}nav{display:flex;gap:4px;overflow-x:auto}nav button{flex:none;background:none;border-color:transparent;color:var(--dim);white-space:nowrap}nav button.on{background:#282C23;color:var(--ink);border-color:var(--line)}
-#mic{display:flex;gap:10px;align-items:center;white-space:nowrap}#level{width:9px;height:9px;border-radius:9px;background:var(--dim)}.hearing #level{background:var(--lime);animation:beat 1.2s infinite}@keyframes beat{50%{opacity:.3}}
-main{overflow:auto}
-#live{display:grid;grid-template-columns:240px minmax(0,1fr) 280px;height:100%}
-#live>*{overflow:auto;padding:14px}#live>aside{background:var(--panel)}#order{border-right:1px solid var(--line)}#side{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
-#order ol{list-style:none;margin:10px -6px 0;padding:0}#order li button{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 10px;background:none;border-color:transparent;min-height:52px;align-content:center}
-#order li button:hover{background:#20231C}#order li.cur button{border-color:var(--lime);background:#20231C}#order .small{grid-column:1/-1;color:var(--dim);font-weight:400}.over{color:var(--red)}
-#screens{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.screen .cap{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600;min-height:24px}.screen .slide{outline:2px solid var(--lime);border-radius:3px}.screen.isl .slide{outline-color:var(--red)}
-.tag{background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:2px 8px}
-#take{display:flex;gap:8px;margin:12px 0}#takeBtn{flex:1;min-height:52px;font-size:17px}
-#heard{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px 14px;margin-bottom:12px}
-#heard.hit{border-color:var(--lime)}#words{color:var(--dim);min-height:22px;overflow-wrap:anywhere}
-#match{display:flex;gap:14px;align-items:center;margin-top:10px}#match .v{flex:1}#match b{font:700 19px Archivo,Inter,sans-serif}#match p{margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#opts{display:grid;gap:6px;margin-top:10px}#opts [data-opt]{display:grid;grid-template-columns:24px 150px 1fr 48px;gap:10px;text-align:left;align-items:center}#opts span:nth-child(3){overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dim);font-weight:400}
-#tray{border-top:1px solid var(--line);padding-top:12px}
-.verses button,.pick button{display:block;width:100%;text-align:left;background:none;border-color:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:9px 8px;font-weight:400}.verses button.on,.pick button.on{background:#282C23;color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 var(--lime)}.verses b{color:var(--lime);margin-right:8px}
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.thumb{padding:0;overflow:hidden;background:none;text-align:left}.thumb .n{display:block;padding:7px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thumb.sel{border-color:var(--lime)}
-#dock{display:flex;gap:6px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel);overflow-x:auto}#dock button{min-height:52px;flex:1 0 auto}#dock .blk{margin-left:18px;background:#000}#dock .blk.on{background:var(--red);border-color:var(--red);color:#fff}
-.page{max-width:1240px;margin:0 auto;padding:22px 20px 40px}.cols{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;margin-top:16px}.stack{display:grid;gap:14px;align-content:start}
-#plan{width:100%;border-collapse:collapse;margin-top:14px}#plan td,#plan th{padding:6px;text-align:left;border-bottom:1px solid var(--line)}#plan th{color:var(--dim);font-weight:500;font-size:13px}#plan tr.drag{opacity:.4}#plan td:nth-child(3){min-width:165px}#plan .h{cursor:grab;color:var(--dim);width:92px;white-space:nowrap}#plan .h button{min-height:40px;padding:0 10px}#plan input,#plan select{background:none;border-color:transparent}#plan input:hover,#plan select:hover{border-color:var(--line)}
-.chords{white-space:pre-wrap;font:15px/2.2 Inter;padding:14px;border:1px solid var(--line);border-radius:8px}.chords i{font-style:normal;color:var(--lime);font-weight:600;position:relative;top:-.85em;font-size:13px;width:0;display:inline-block;overflow:visible;white-space:nowrap}
-#remote{position:fixed;inset:0;background:#000c;display:grid;place-items:center;z-index:55;padding:16px;overflow:auto}#remote>div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:24px;width:min(420px,100%)}
-.rehearse header{border-bottom:4px solid #FFB000}.rehearse header h1::after{content:'Rehearsal';margin-left:12px;background:#FFB000;color:#000;padding:3px 8px;border-radius:4px;font-size:13px}.rehearse .isl .slide{outline-color:#FFB000}.rehearse .isl .tag{font-size:0;background:#FFB000}.rehearse .isl .tag::after{content:'REHEARSAL';font-size:12px;color:#000}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#000;padding:12px 18px;border-radius:8px;font-weight:500;z-index:60;max-width:90vw}
-.svc{border-top:1px solid var(--line);padding:16px 0}code{display:block;background:#0F110D;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;overflow-wrap:anywhere;max-height:90px;overflow:auto}
-@media(max-width:1180px){#live{grid-template-columns:200px minmax(0,1fr)}#side{grid-column:1/-1;border:0;border-top:1px solid var(--line)}#live{height:auto}}
-@media(max-width:820px){header{flex-wrap:wrap;gap:6px 12px}nav{order:3;width:100%}#live,.cols{grid-template-columns:minmax(0,1fr)}#order{order:3}#side{order:2}#match{flex-wrap:wrap}#opts [data-opt]{grid-template-columns:20px 1fr 44px}#opts span:nth-child(3){display:none}#plan thead{display:none}#plan tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0}#plan td{border:0;padding:3px}}
-@media(max-width:520px){#screens{gap:8px}#live>*{padding:10px}}
-</style>
-<div id="app">
-  <header>
-    <h1>RUBIX CHURCH APP</h1>
-    <nav id="nav"></nav><span class="grow"></span>
-    <div id="mic"><span id="level"></span><span id="micText">Not listening</span><button id="micBtn">Listen</button></div>
-    <span id="clock" class="dim"></span><claude-share></claude-share>
-  </header>
-  <main id="main"></main>
-  <div id="dock"></div>
+<div id="hub">
+<header><b>RUBIX CHURCH APP</b><button id="mode" aria-label="Change between dark and light"></button></header>
+<main>
+<h1>Where are you using it?</h1>
+<p id="err" role="alert" hidden style="margin-bottom:16px">That did not open. Check your internet and tap it again.</p>
+<div id="two">
+  <a class="m" href="#media" data-app="media"><span class="pic"><img class="lt" src="pictures/media-light.webp" alt="The Media Team live screen"><img class="dk" src="pictures/media-dark.webp" alt="The Media Team live screen"></span>
+    <span class="tx"><h2>Media Team</h2><p>For the church computer. Find scriptures as the pastor speaks and send them to the projector.</p><span class="btn" data-t="Open Media Team"></span></span></a>
+  <a class="p" href="#personal" data-app="personal"><span class="pic"><img class="lt" src="pictures/personal-light.webp" alt="The Personal app home screen"><img class="dk" src="pictures/personal-dark.webp" alt="The Personal app home screen"></span>
+    <span class="tx"><h2>Personal</h2><p>For your phone. Your notebook, journeys, prayers and giving.</p><span class="btn" data-t="Open Personal"></span></span></a>
 </div>
-<div id="toast" role="status" hidden></div>
-<script src="scripture.js"></script>
-<script src="store.js"></script>
-<script src="qr.js"></script>
-<script src="app.js"></script>
+<label><input type="checkbox" id="keep">Open my choice straight away next time</label>
+</main>
+</div>
+<script src="ui.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},get=k=>{try{return localStorage.getItem(k)}catch{return null}};
+
+// Puts the chosen app on this page: its styles, its layout, then its scripts in order.
+async function openApp(n){
+  $('#hub').style.visibility='hidden';
+  try{
+    const r=await fetch(n+'.html');if(!r.ok)throw 0;const d=new DOMParser().parseFromString(await r.text(),'text/html');
+    const src=[...d.querySelectorAll('script[src]')].map(x=>x.getAttribute('src')).filter(x=>x!=='ui.js');d.querySelectorAll('script').forEach(x=>x.remove());
+    window.RUBIX_LEAVE=()=>{put('rubix-choice',null);location.reload()};
+    $('#hubcss').remove();$('#hub').remove();d.head.querySelectorAll('style').forEach(x=>document.head.append(x));
+    document.body.prepend(...d.body.childNodes);document.title=d.title;scrollTo(0,0);
+    for(const f of src)await new Promise((ok,no)=>{const e=document.createElement('script');e.src=f;e.onload=ok;e.onerror=no;document.body.append(e)});
+  }catch{if($('#hub')){$('#hub').style.visibility='';$('#err').hidden=false}}
+}
+const mode=()=>$('#mode').innerHTML=UI.ico(UI.isDark()?'light_mode':'dark_mode',24);
+UI.theme(get('rubix-hub-theme')||'auto',mode);mode();
+$('#mode').onclick=()=>{const t=UI.isDark()?'light':'dark';put('rubix-hub-theme',t);UI.theme(t);mode()};
+// Suggest the app that fits this device
+const phone=matchMedia('(max-width:760px)').matches||(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600);
+$(phone?'.p':'.m').classList.add('pick');
+document.querySelectorAll('.btn').forEach(b=>{b.textContent=b.dataset.t;b.insertAdjacentHTML('beforeend',UI.ico('arrow_forward',24))});
+$('#keep').checked=!!get('rubix-choice');$('#keep').onchange=e=>{if(!e.target.checked)put('rubix-choice',null)};
+document.querySelectorAll('#two a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const n=a.dataset.app;put('rubix-choice',$('#keep').checked?n:null);openApp(n)}));
+const saved=get('rubix-choice');if(/^(media|personal)$/.test(saved))openApp(saved);
+}
+</script>
 </body>
 </html>

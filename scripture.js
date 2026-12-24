@@ -63,14 +63,12 @@ function text(r,ver){ const B=(window.RUBIX_BIBLE||{})[ver]; if(!B) return ''; l
 const STOP=new Set('the and of to that in he a i for is it his they be with unto not him them was as shall said all my thy have which are me ye you but we on will your our this were there so by from had her she their or an at if who has'.split(' '));
 const norm = t => t.toLowerCase().replace(/['\u2018\u2019]/g,'').replace(/[^a-z]+/g,' ').trim().split(' ').filter(Boolean);
 let index=null;
-function build(){
-  if(index) return; index={};
-  for(const ver of ['KJV','BSB']){
-    const post=new Map(), B=(window.RUBIX_BIBLE||{})[ver]; if(!B) continue;
-    B.forEach((t,i)=>{ for(const w of new Set(norm(t))) if(!STOP.has(w)){ let p=post.get(w); if(!p) post.set(w,p=[]); p.push(i); } });
-    index[ver]=post;
-  }
+function learn(ver){
+  const B=(window.RUBIX_BIBLE||{})[ver]; if(!B||!index) return; const post=new Map();
+  B.forEach((t,i)=>{ if(t) for(const w of new Set(norm(t))) if(!STOP.has(w)){ let p=post.get(w); if(!p) post.set(w,p=[]); p.push(i); } });
+  index[ver]=post;
 }
+function build(){ if(index) return; index={}; learn('KJV'); learn('BSB'); learn('NIV'); }
 const FILL=/^(the bible says|the bible said|the verse that says|the word of god says|the scripture says|it says|it is written( that)?|remember( that)?)\s+/;
 function scoreIn(ver,q){
   const post=index[ver], keys=[...new Set(q.filter(w=>!STOP.has(w)))]; if(keys.length<2) return [];
@@ -95,5 +93,5 @@ function quote(input,{windows=true}={}){
 const enc=o=>'RUBIX2.'+o.d.replace(/-/g,'')+'.'+btoa(String.fromCharCode(...new TextEncoder().encode(String(o.t||'').slice(0,80)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.'+o.s.map(x=>parse(x)[0]).filter(Boolean).map(r=>r.start.toString(36)).join('-');
 const un64=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
 function dec(s){ try{ const k=String(s).match(/RUBIX2\.(\d{4})(\d\d)(\d\d)\.([\w-]*)\.([0-9a-z-]*)/); if(k) return {d:k[1]+'-'+k[2]+'-'+k[3],t:un64(k[4]),s:k[5].split('-').map(x=>parseInt(x,36)).filter(i=>i>=0&&i<31102).slice(0,80).map(i=>fromIndex(i).label)}; const m=String(s).match(/RUBIX1\.([\w-]+)/); if(!m) return null; const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); return o&&Array.isArray(o.s)?o:null; }catch{ return null; } }
-window.Scripture={NAMES,COUNTS,START,parse,quote,text,fromIndex,mk,build,clean,encodeService:enc,decodeService:dec};
+window.Scripture={learn,NAMES,COUNTS,START,parse,quote,text,fromIndex,mk,build,clean,encodeService:enc,decodeService:dec};
 })();
