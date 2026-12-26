@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>RUBIX remote</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="fonts.css">
+<style>:root{color-scheme:dark;--bg:#0B0C0A;--panel:#151713;--ctl:#232620;--line:#2F312C;--ink:#F4F6EF;--dim:#ABACA5;--go:#BFFF00}
+:root.light{color-scheme:light;--bg:#ECEFE3;--panel:#fff;--ctl:#E9EDDC;--line:#CDD2BE;--ink:#0B0C0A;--dim:#545849;--go:#0B0C0A}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto auto;gap:14px;padding:0 16px 16px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;gap:10px;margin:0 -16px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}header div{flex:1}b,h2{font-family:Archivo,sans-serif;font-weight:600}#st{color:var(--dim);font-size:14px}.badge{background:var(--ctl);border-radius:4px;padding:5px 10px;font-size:13px;font-weight:600}.badge.live{background:#DC2626;color:#fff}
+main{overflow:auto;display:grid;gap:12px;align-content:start}article{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}h2{margin:2px 0 8px;font-size:23px}p{margin:0;white-space:pre-line}small{color:var(--dim);font-size:13px;font-weight:600}#nx{color:var(--dim);font-size:15px}
+button{font:600 18px Archivo,sans-serif;border:1px solid var(--line);border-radius:10px;background:var(--ctl);color:var(--ink);min-height:72px;display:flex;align-items:center;justify-content:center;gap:10px}button:active{opacity:.75}button:disabled{opacity:.4}#n{background:#BFFF00;color:#0B0C0A;border-color:var(--go);font-size:30px;font-weight:700;min-height:min(24vh,170px)}.r{display:grid;grid-template-columns:1fr 1fr;gap:12px}#k.on{background:#DC2626;color:#fff;border-color:#DC2626}#m{min-height:44px;width:44px;padding:0}</style></head>
+<body><header><div><b>RUBIX remote</b><br><span id="st" role="status">Connecting to the church computer…</span></div><span class="badge" id="bd">Waiting</span><button id="m" aria-label="Change between dark and light"></button></header>
+<main><article><small>On screen now</small><h2 id="ref"></h2><p id="now"></p></article><article id="nb" hidden><small>Next</small><h2 id="nref" style="font-size:18px"></h2><p id="nx"></p></article></main>
+<button id="n" disabled></button><div class="r"><button id="b" disabled></button><button id="k" disabled></button></div>
+<script src="ui.js"></script><script src="peerjs.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),id=location.hash.slice(1),{ico}=UI;let peer,con,t=0,pick='auto';try{pick=localStorage.getItem('rubix-remote-theme')||'auto'}catch{}
+$('n').innerHTML='Next'+ico('arrow_forward',30);$('b').innerHTML=ico('arrow_back')+'Back';$('k').innerHTML=ico('contrast')+'Black screen';
+const mode=()=>$('m').innerHTML=ico(UI.isDark()?'light_mode':'dark_mode');UI.theme(pick,mode);mode();$('m').onclick=()=>{pick=UI.isDark()?'light':'dark';try{localStorage.setItem('rubix-remote-theme',pick)}catch{}UI.theme(pick);mode()};
+const on=v=>{['n','b','k'].forEach(i=>$(i).disabled=!v);if(!v){$('bd').className='badge';$('bd').textContent='Waiting'}},say=s=>$('st').textContent=s;
+const cut=(x,l)=>l&&x?.endsWith('\n'+l)?x.slice(0,-l.length-1):x||'';
+function again(){on(false);clearTimeout(t);t=setTimeout(go,3000)}
+function go(){
+  if(!/^rubix-[a-z0-9]{12}$/.test(id)){say('Scan the code on the church computer to start.');return}
+  peer?.destroy();const p=peer=new Peer(window.RUBIX_PEER||{});
+  p.on('open',()=>{con=p.connect(id,{reliable:true});con.on('open',()=>{clearTimeout(t);say('Connected');on(true)});
+    con.on('data',d=>{$('ref').textContent=d.black?'Black screen':d.ref;$('now').textContent=d.black?'':cut(d.now,d.ref);$('nb').hidden=!d.next;$('nref').textContent=d.nref===d.ref?'':d.nref;$('nx').textContent=cut(d.next,d.nref);$('k').className=d.black?'on':'';$('bd').className='badge'+(d.rehearse?'':' live');$('bd').textContent=d.rehearse?'Rehearsal':'Live'});
+    con.on('close',()=>{say('Connection lost. Trying again…');again()})});
+  p.on('error',e=>{if(p!==peer)return;say(e.type==='peer-unavailable'?'The church computer is not ready. Trying again…':'Cannot connect. Check your internet. Trying again…');again()});
+}
+const tap=(i,m)=>$(i).onclick=()=>{if(con?.open){con.send(m);navigator.vibrate?.(20)}};tap('n','next');tap('b','back');tap('k','black');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!con?.open)go();if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})});navigator.wakeLock?.request('screen').catch(()=>{});
+go();
+}
+</script></body></html>

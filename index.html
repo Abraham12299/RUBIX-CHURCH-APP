@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <title>RUBIX CHURCH APP</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="claude:search" content="Church app with a first page where people choose Media Team or Personal. Media Team runs the church screen: it finds scriptures as the preacher speaks and sends them to the projector. Personal is a private notebook for the phone with sermon notes, prophecies, testimonies, prayers, journeys and giving. Black, white and lime.">
+<meta name="description" content="Choose the Media Team app for the church computer, or the Personal app for your phone.">
+<script>if(/RUBIX\d\./.test(location.hash))location.replace('personal/'+location.hash);else try{const c=localStorage.getItem('rubix-choice');if(/^(media|personal)$/.test(c)&&location.hash!=='#choose')location.replace(c+'/')}catch{}</script>
+<link rel="icon" href="personal/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts.css">
-<style id="hubcss">
+<style>
 :root{color-scheme:light;--bg:#FFF;--ink:#000;--dim:#444939;--line:#C5C9B4;--out:#5C604F;--soft:#EFF3DD;--goline:#000}
 :root.dark{color-scheme:dark;--bg:#0B0C0A;--ink:#F4F6EF;--dim:#B4B8A9;--line:#363A2F;--out:#8D927F;--soft:#1A1D16;--goline:#BFFF00}
-*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,system-ui,sans-serif;}#hub{min-height:100dvh;display:flex;flex-direction:column}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,system-ui,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
 header,main,footer{width:100%;max-width:1180px;margin:0 auto;padding:0 24px}
 header{display:flex;align-items:center;justify-content:space-between;padding-block:18px}header b{font:700 18px Archivo,Inter,sans-serif}
 #mode{width:50px;height:50px;border:1px solid var(--out);border-radius:12px;background:var(--soft);color:inherit;display:grid;place-items:center;cursor:pointer}
@@ -29,37 +31,23 @@ label{display:inline-flex;gap:14px;align-items:center;min-height:60px;margin:14p
 </style>
 </head>
 <body>
-<div id="hub">
 <header><b>RUBIX CHURCH APP</b><button id="mode" aria-label="Change between dark and light"></button></header>
 <main>
 <h1>Where are you using it?</h1>
-<p id="err" role="alert" hidden style="margin-bottom:16px">That did not open. Check your internet and tap it again.</p>
 <div id="two">
-  <a class="m" href="#media" data-app="media"><span class="pic"><img class="lt" src="pictures/media-light.webp" alt="The Media Team live screen"><img class="dk" src="pictures/media-dark.webp" alt="The Media Team live screen"></span>
+  <a class="m" href="media/"><span class="pic"><img class="lt" src="pictures/media-light.webp" alt="The Media Team live screen"><img class="dk" src="pictures/media-dark.webp" alt="The Media Team live screen"></span>
     <span class="tx"><h2>Media Team</h2><p>For the church computer. Find scriptures as the pastor speaks and send them to the projector.</p><span class="btn" data-t="Open Media Team"></span></span></a>
-  <a class="p" href="#personal" data-app="personal"><span class="pic"><img class="lt" src="pictures/personal-light.webp" alt="The Personal app home screen"><img class="dk" src="pictures/personal-dark.webp" alt="The Personal app home screen"></span>
+  <a class="p" href="personal/"><span class="pic"><img class="lt" src="pictures/personal-light.webp" alt="The Personal app home screen"><img class="dk" src="pictures/personal-dark.webp" alt="The Personal app home screen"></span>
     <span class="tx"><h2>Personal</h2><p>For your phone. Your notebook, journeys, prayers and giving.</p><span class="btn" data-t="Open Personal"></span></span></a>
 </div>
 <label><input type="checkbox" id="keep">Open my choice straight away next time</label>
 </main>
-</div>
 <script src="ui.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s),put=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}},get=k=>{try{return localStorage.getItem(k)}catch{return null}};
-
-// Puts the chosen app on this page: its styles, its layout, then its scripts in order.
-async function openApp(n){
-  $('#hub').style.visibility='hidden';
-  try{
-    const r=await fetch(n+'.html');if(!r.ok)throw 0;const d=new DOMParser().parseFromString(await r.text(),'text/html');
-    const src=[...d.querySelectorAll('script[src]')].map(x=>x.getAttribute('src')).filter(x=>x!=='ui.js');d.querySelectorAll('script').forEach(x=>x.remove());
-    window.RUBIX_LEAVE=()=>{put('rubix-choice',null);location.reload()};
-    $('#hubcss').remove();$('#hub').remove();d.head.querySelectorAll('style').forEach(x=>document.head.append(x));
-    document.body.prepend(...d.body.childNodes);document.title=d.title;scrollTo(0,0);
-    for(const f of src)await new Promise((ok,no)=>{const e=document.createElement('script');e.src=f;e.onload=ok;e.onerror=no;document.body.append(e)});
-  }catch{if($('#hub')){$('#hub').style.visibility='';$('#err').hidden=false}}
-}
+put('rubix-hub','1');
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 const mode=()=>$('#mode').innerHTML=UI.ico(UI.isDark()?'light_mode':'dark_mode',24);
 UI.theme(get('rubix-hub-theme')||'auto',mode);mode();
 $('#mode').onclick=()=>{const t=UI.isDark()?'light':'dark';put('rubix-hub-theme',t);UI.theme(t);mode()};
@@ -68,8 +56,7 @@ const phone=matchMedia('(max-width:760px)').matches||(matchMedia('(pointer:coars
 $(phone?'.p':'.m').classList.add('pick');
 document.querySelectorAll('.btn').forEach(b=>{b.textContent=b.dataset.t;b.insertAdjacentHTML('beforeend',UI.ico('arrow_forward',24))});
 $('#keep').checked=!!get('rubix-choice');$('#keep').onchange=e=>{if(!e.target.checked)put('rubix-choice',null)};
-document.querySelectorAll('#two a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const n=a.dataset.app;put('rubix-choice',$('#keep').checked?n:null);openApp(n)}));
-const saved=get('rubix-choice');if(/^(media|personal)$/.test(saved))openApp(saved);
+document.querySelectorAll('#two a').forEach(a=>a.addEventListener('click',()=>put('rubix-choice',$('#keep').checked?(a.classList.contains('m')?'media':'personal'):null)));
 }
 </script>
 </body>

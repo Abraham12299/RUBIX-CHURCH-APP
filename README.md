@@ -2,38 +2,55 @@
 
 - `media/` is the Media Team app (computer, Chrome or Edge)
 - `personal/` is the Personal app (phone)
-- `index.html` lets people choose
+- `index.html` is the first page, where people choose Media Team or Personal
 
-## Put it online with GitHub Pages
-1. Create a repository and upload everything in this folder, keeping the folders as they are.
-2. Go to Settings, then Pages. Choose the `main` branch and press Save.
-3. Open the link GitHub gives you. On a phone, use "Add to Home screen" to install it.
+Each folder also works alone, if you ever want them in two repositories. If you split them, put the address of the Personal app in Media Team, Settings, so the scan code still opens it.
 
-When you upload a new version, change the number in `const C='rubix-media-3'` in `media/sw.js`, and the same in `personal/sw.js`.
+## Open it
+https://abraham12299.github.io/RUBIX-CHURCH-APP/
+
+Choose an app first, then use "Add to Home Screen" on the phone, or "Install" in Chrome on the computer. Each app gets its own icon.
+
+## Changing files
+Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
+
+When an app changes, raise the number in `const C='rubix-media-7'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
 
 ## Projector
-Connect the projector as an extended display, press "Open projector", drag the window to it and click it once.
+Connect the projector as an extended display, press "Projector", drag the window to it and click it once.
 
 ## Bibles
-KJV and BSB are included and free to use. Other versions need permission from their publisher. Add them in Settings.
+KJV, BSB, WEB (British Edition), ASV and YLT are included in full and free to use. World English Bible is a trademark of eBible.org.
+
+NIV is owned by its publisher, so the full text is not included. Choose NIV on the Live screen, then type or paste the verses your pastor uses. Each verse is saved on that computer. Until a verse is added, the BSB words show with the BSB name. Biblica allows up to 500 verses without written permission, with conditions: https://www.biblica.com/permissions/
 
 ## Test checklist
 Do this on the GitHub Pages link, not by double-clicking the files.
 
+Choice page
+- [ ] Open the main link on the laptop and on a phone, and open each app
+- [ ] Tick "Open my choice straight away next time", then open the link again
+- [ ] Go back with the Switch button at the end of Profile, or at the top of Settings
+
 Media Team, in Chrome on the laptop
+- [ ] Press the sun or moon at the top right and check both looks
 - [ ] Press Listen, allow the microphone, say "John three sixteen", press Space
 - [ ] Say part of a verse, such as "for God so loved the world"
-- [ ] Open projector and drag the window to the second screen
-- [ ] Open stage display and start the pastor's timer
+- [ ] Say "John chapter one verse one to five" and check that the passage comes up together
+- [ ] Change between KJV, BSB and WEB while a verse is live
+- [ ] Choose NIV, add the words of one verse, then call it again
+- [ ] Press Projector and drag the window to the second screen
+- [ ] Press Stage display and start the pastor's timer
 - [ ] Phone remote: scan the code, then press Next, Back and Black screen
 - [ ] Rehearse: send slides and check that the projector does not change
 - [ ] Show scan code, press Space, scan it with a phone
 - [ ] Announcements: paste a testimony and show it
 
 Personal, on an iPhone and an Android phone
+- [ ] Profile, How it looks: try Light, Dark and Auto
 - [ ] Scan the church code and check the new notebook page
 - [ ] Write a page, select words, press Highlight, add a photo
 - [ ] Write a prophecy, press "I prayed over this", open Look back
@@ -46,4 +63,5 @@ Personal, on an iPhone and an Android phone
 - Phone remote uses the free PeerJS public service to connect the two devices, so both need internet.
 - On iPhone, a scan opens Safari. If the app was added to the Home Screen, it keeps separate notes. Paste the code in the notebook instead.
 - Twi menu words are a first draft. Change them near the top of personal/app.js (look for TWI).
+- Fonts (Archivo, Inter, Spline Sans Mono, Kalam) use the SIL Open Font License. Icons are Google Material Symbols, Apache 2.0.
 - qr.js (QR Code Generator by Kazuhiko Arase) and peerjs.js (PeerJS) are free to use under the MIT licence.
