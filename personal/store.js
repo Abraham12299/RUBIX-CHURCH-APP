@@ -49,6 +49,17 @@ const hub=()=>{if(window.RUBIX_LEAVE)return true;try{return !window.claude&&!!lo
 // Bibles that come with the app. Each one is loaded the first time it is needed.
 const BIBLES={KJV:'King James Version',BSB:'Berean Standard Bible',WEB:'World English Bible',ASV:'American Standard Version',YLT:"Young's Literal Translation"},coming={};
 const bible=v=>!BIBLES[v]||window.RUBIX_BIBLE?.[v]?Promise.resolve():coming[v]??=load('bible/'+v.toLowerCase()+'.js').catch(e=>{delete coming[v];throw e});
-window.Rubix={BIBLES,bible,hub,leave,open,files,load,download,esc,uid,today,hosted:!!window.claude};
+// Some Android phones repeat earlier words in every new speech result. This keeps only what is new.
+const fresh=()=>{let last='';return t=>{t=t.trim();const a=t.toLowerCase(),b=last.toLowerCase();last=t;if(b&&a===b)return'';return b&&a.startsWith(b+' ')?t.slice(b.length).trim():t}};
+// Installing on a phone or computer
+let ask=null;const changed=()=>dispatchEvent(new Event('rubix-install'));
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;changed()});addEventListener('appinstalled',()=>{ask=null;changed()});
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/.test(navigator.userAgent);
+const install={
+  can:()=>!window.claude&&window.top===window&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone&&(!!ask||ios||android),
+  html:()=>ask?'<button class="go" id="inGo">Install</button>':`<p>${ios?'1. Tap the <b>Share</b> button in Safari.<br>2. Choose <b>Add to Home Screen</b>, then <b>Add</b>.':'1. Open this page in Chrome and tap the three dots at the top.<br>2. Choose <b>Install app</b> or <b>Add to Home screen</b>.'}</p>`,
+  bind(done){const b=document.getElementById('inGo');if(b)b.onclick=async()=>{const a=ask;ask=null;a.prompt();await a.userChoice.catch(()=>{});done()}}
+};
+window.Rubix={fresh,install,BIBLES,bible,hub,leave,open,files,load,download,esc,uid,today,hosted:!!window.claude};
 if('serviceWorker'in navigator&&location.protocol==='https:'&&!window.claude&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

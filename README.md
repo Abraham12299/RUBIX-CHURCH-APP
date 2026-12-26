@@ -9,12 +9,12 @@ Each folder also works alone, if you ever want them in two repositories. If you 
 ## Open it
 https://abraham12299.github.io/RUBIX-CHURCH-APP/
 
-Choose an app first, then use "Add to Home Screen" on the phone, or "Install" in Chrome on the computer. Each app gets its own icon.
+On a phone, open https://abraham12299.github.io/RUBIX-CHURCH-APP/personal/ in Chrome (Android) or Safari (iPhone) and follow the install card on Home. You can also use "Add to Home Screen", or "Install" in Chrome on the computer. Each app gets its own icon.
 
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-8'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-9'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
@@ -38,6 +38,8 @@ Choice page
 Media Team, in Chrome on the laptop
 - [ ] Press the sun or moon at the top right and check both looks
 - [ ] Press Listen, allow the microphone, say "John three sixteen", press Space
+- [ ] Hide a verse inside normal talk, such as "I told him all things work together for good to them that love God, so do not worry"
+- [ ] In "What was said", drag across some words and pick one of the verses
 - [ ] Say part of a verse, such as "for God so loved the world"
 - [ ] Say "John chapter one verse one to five" and check that the passage comes up together
 - [ ] Change between KJV, BSB and WEB while a verse is live

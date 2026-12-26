@@ -160,6 +160,7 @@ function start(){
   const name=s=>!s?'Empty':s.type==='verse'?part(s).label:s.type==='song'?(D().songs.find(x=>x.id===s.id)?.title||''):s.type==='ann'?(D().anns.find(x=>x.id===s.id)?.title||''):s.type==='count'?'Countdown':s.type==='logo'?'Logo':s.type==='qr'?'Scan code':'Media';
   function preview(src){prev=src;if(src?.type==='verse'){const r=SC.fromIndex(src.i);bible={b:r.b,c:r.c,v:r.v}}if(src?.type==='song')songSel=src.id;send();drawTray()}
   function go(src){
+    hold=0;
     live=src.type==='count'&&!src.to?{...src,to:Date.now()+src.min*60000}:src;black=false;
     const lab=src.type==='verse'||src.type==='song'?name(src):null;
     if(lab&&!rehearse&&!(D().log.some(l=>l.name===lab)))
@@ -172,22 +173,52 @@ function start(){
   function move(d){const n=step(live,d);if(n)go(n)}
 
   /* detection */
+  let feed=[],tags=[],wordNo=0,picked=null,results=null,hold=0,also=null,pane='order',interim='';
+  const toHit=(ref,score,why)=>({i:ref.start,last:lastOf(ref),label:ref.whole?SC.NAMES[ref.b]+' '+ref.c:ref.label,score,why});
   function detect(text,typed){
-    const tail=typed?text:text.split(' ').slice(-30).join(' ');let hits=[];
-    const refs=SC.parse(tail);
-    if(refs.length){const r=refs.at(-1);hits=[{i:r.start,last:lastOf(r),label:r.whole?SC.NAMES[r.b]+' '+r.c:r.label,score:!typed&&r.whole&&!/chapter|psalm/i.test(tail)?.7:.99,ver:set().version,why:'Reference'}]}
+    let hits=[];
+    if(typed)hits=ready||SC.parse(text).length?SC.search(text,3).map(h=>toHit(h.ref,h.score)):[];
     else{
-      const m=!typed&&lastRef&&SC.clean(tail).match(/\bverse (\d+)(?!.*\bverse \d)/);
-      if(m&&+m[1]>=1&&+m[1]<=SC.COUNTS[lastRef.b][lastRef.c-1]){const r=SC.mk(lastRef.b,lastRef.c,+m[1],+m[1]);hits=[{i:r.start,label:r.label,score:.95,ver:set().version,why:'Same chapter'}]}
-      else if(ready)hits=SC.quote(tail).filter(q=>q.score>=(typed?.3:.5)).map(q=>({i:q.ref.start,label:q.ref.label,score:q.score,ver:q.ver,why:'Quote'}));
+      const w=text.split(' '),refIn=n=>SC.parse(w.slice(-n).join(' ')).at(-1),m=lastRef&&SC.clean(w.slice(-14).join(' ')).match(/\bverse (\d+)(?!.*\bverse \d)/);
+      const q=ready?SC.hear(text).filter(h=>h.back<=14):[],near=refIn(14),r=near||(!q.length&&refIn(30));
+      if(r)hits=[toHit(r,r.whole&&!/chapter|psalm/i.test(text)?.7:.99)];
+      else if(q.length)hits=q.map(h=>toHit(h.ref,h.score));
+      else if(m&&+m[1]>=1&&+m[1]<=SC.COUNTS[lastRef.b][lastRef.c-1])hits=[toHit(SC.mk(lastRef.b,lastRef.c,+m[1],+m[1]),.95)];
     }
     hits=hits.filter(h=>typed||!(ignored[h.label]>Date.now()));
-    if(!hits.length){if(typed){pend=null;drawHeard();toast(ready?'No verse found. Try a reference like John 3:16.':'The Bible is still loading. Try again in a moment.')}return}
+    if(!hits.length){if(typed){pend=null;drawHeard();toast(ready?'No verse found. Try other words, or a reference like John 3:16.':'The Bible is still loading. Try again in a moment.')}return}
     const sure=hits[0].score>=.75&&(!hits[1]||hits[0].score-hits[1].score>=.12);
+    if(!typed&&sure)found(hits[0]);
+    // The operator is working on another verse: keep their preview and offer this one beside it.
+    if(!typed&&hold>Date.now()){if(sure&&prev?.i!==hits[0].i&&also?.label!==hits[0].label){also=hits[0];drawHeard()}return}
     const key=hits.map(h=>h.label).join();if(pend?.key===key&&pend.sure===sure)return;
-    pend={key,sure,hits:sure?[hits[0]]:hits};drawHeard();
+    pend={key,sure,hits:sure?[hits[0]]:hits};also=null;drawHeard();
     if(sure)preview({type:'verse',i:hits[0].i,last:hits[0].last});
   }
+  /* what was said: a running text the operator can select from */
+  function found(h){if(tags.some(t=>t.label===h.label)||feed.slice(-4).some(l=>l.tags.some(t=>t.label===h.label)))return;tags.push(h);drawInterim()}
+  function said(t){if(!t)return;const l={t:new Date().toTimeString().slice(0,5),w:t.split(/\s+/).map(x=>({n:wordNo++,x})),tags};tags=[];feed.push(l);if(feed.length>120)feed.shift();
+    const f=$('#feed');if(!f)return;const end=f.scrollHeight-f.scrollTop-f.clientHeight<80;$('#fdE')?.remove();$('#now_').insertAdjacentHTML('beforebegin',line(l));while(f.querySelectorAll('.sl').length>120)f.querySelector('.sl').remove();if(end&&!picked)f.scrollTop=f.scrollHeight}
+  const chip=h=>`<button class="fnd" data-i="${h.i}" data-l="${h.last??h.i}">${esc(h.label)}</button>`;
+  const line=l=>`<div class="sl"><button class="tm" data-line="${l.w[0].n},${l.w.at(-1).n}" aria-label="Search this line, said at ${l.t}">${l.t}</button><p>${l.w.map(w=>`<span data-n="${w.n}" class="${picked&&w.n>=picked[0]&&w.n<=picked[1]?'pk':''}">${esc(w.x)}</span>`).join(' ')} ${l.tags.map(chip).join('')}</p></div>`;
+  function drawInterim(){const e=$('#now_');if(!e)return;const f=$('#feed'),end=f.scrollHeight-f.scrollTop-f.clientHeight<80;e.innerHTML=esc(interim)+' '+tags.map(chip).join('');if(end&&!picked)f.scrollTop=f.scrollHeight}
+  function drawSaid(){const p=$('#pSaid');if(!p)return;
+    p.innerHTML=`<div id="feed" tabindex="0" aria-label="What was said">${feed.length?feed.map(line).join(''):`<p class="dim small" id="fdE">Press Listen. The words appear here. Drag across the words you want, or tap a time to search that line. The app keeps listening for verses by itself.</p>`}<p id="now_" class="dim"></p></div><div id="res" aria-live="polite"></div>`;
+    $('#feed').scrollTop=1e6;drawInterim();drawRes();
+    let a=null,moved=false;const F=$('#feed'),at=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-n]')?.dataset.n;
+    const paintSel=()=>F.querySelectorAll('[data-n]').forEach(x=>x.classList.toggle('pk',!!picked&&+x.dataset.n>=picked[0]&&+x.dataset.n<=picked[1]));
+    F.onpointerdown=e=>{const n=e.target.closest('[data-n]')?.dataset.n;if(n==null)return;a=+n;moved=false;if(e.pointerType==='mouse')e.preventDefault()};
+    F.onpointermove=e=>{if(a==null)return;const n=at(e);if(n==null||(+n===a&&!moved))return;moved=true;picked=[Math.min(a,+n),Math.max(a,+n)];paintSel()};
+    F.onpointerup=()=>{if(a==null)return;if(!moved){picked=[a,a+7]}a=null;paintSel();searchPicked()};F.onpointercancel=()=>{if(a!=null&&moved){paintSel();searchPicked()}a=null};
+    F.onclick=e=>{const t=e.target.closest('.tm'),c=e.target.closest('.fnd');if(t){picked=t.dataset.line.split(',').map(Number);paintSel();searchPicked()}if(c)choose(+c.dataset.i,+c.dataset.l)};
+  }
+  const words_=()=>picked?feed.flatMap(l=>l.w).filter(w=>w.n>=picked[0]&&w.n<=picked[1]).map(w=>w.x).join(' '):'';
+  function searchPicked(){const t=words_();if(!t)return;results={t,list:ready||SC.parse(t).length?SC.search(t,8):[]};drawRes()}
+  function drawRes(){const r=$('#res');if(!r)return;if(!results){r.innerHTML='';return}
+    r.innerHTML=`<div class="row"><b class="grow">Verses for your words</b><button class="bare" id="rcl">Clear</button></div><p class="dim small" style="margin:0 0 8px">${esc(results.t.slice(0,110))}</p>${results.list.map(h=>`<button data-i="${h.ref.start}" data-l="${lastOf(h.ref)}" class="${prev?.type==='verse'&&prev.i===h.ref.start?'on':''}"><b>${esc(h.ref.label)}</b><span>${esc(words(SC.mk(h.ref.b,h.ref.c,h.ref.v,h.ref.v),set().version).text)}</span></button>`).join('')||'<p class="small">No verse found. Select a few more words.</p>'}`;
+    $('#rcl').onclick=()=>{results=picked=null;drawRes();$('#feed').querySelectorAll('.pk').forEach(x=>x.classList.remove('pk'))};
+    r.onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(+b.dataset.i,+b.dataset.l)}}
+  function choose(i,last){pend=null;hold=Date.now()+30000;if(also?.i===i)also=null;preview({type:'verse',i,last});drawHeard();drawRes()}
   function accept(n=0){if(!pend)return;const h=pend.hits[n];if(!h)return;ignored[h.label]=Date.now()+45000;heard='';pend=null;go({type:'verse',i:h.i,last:h.last});drawHeard()}
   function dismiss(){if(!pend)return;for(const h of pend.hits)ignored[h.label]=Date.now()+45000;heard='';pend=null;drawHeard()}
   function take(){if(pend?.sure)accept(0);else if(prev)go(prev)}
@@ -198,15 +229,16 @@ function start(){
     want=on;
     if(!on){rec?.stop();mic('Not listening',false);return}
     if(!SR){want=false;toast('This browser cannot listen. Use Chrome or Edge, or type what you hear.');return}
-    rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=set().lang;let done='';
-    rec.onstart=()=>mic('Listening',true);
+    rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=set().lang;let nu=Rubix.fresh();
+    rec.onstart=()=>{nu=Rubix.fresh();mic('Listening',true)};
     rec.onresult=e=>{let part='';
-      for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;
-        if(e.results[i].isFinal){heard=(heard+' '+t.trim()).split(' ').slice(-45).join(' ');
+      for(let i=e.resultIndex;i<e.results.length;i++){const f=e.results[i].isFinal,t=f?nu(e.results[i][0].transcript):e.results[i][0].transcript;
+        if(f){said(t);heard=(heard+' '+t.trim()).trim().split(' ').slice(-45).join(' ');
           if(set().voice&&/\bnext (slide|verse)\W*$/i.test(t)){move(1);heard=''}
           else if(set().voice&&/\b(previous (slide|verse)|go back)\W*$/i.test(t)){move(-1);heard=''}
         }else part+=t}
-      const all=(heard+' '+part).trim();const w=$('#words');if(w)w.textContent=all.split(' ').slice(-24).join(' ');if(all)detect(all)};
+      const all=(heard+' '+part).trim();interim=part.trim();const w=$('#words');if(w)w.textContent=all.split(' ').slice(-24).join(' ');if(all)detect(all);drawInterim()};
+    if(pane!=='said'){pane='said';drawPane()}
     rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){want=false;mic('Mic blocked',false);toast(hosted?'The microphone is not available here. Open the app in Chrome from your own site, or type what you hear.':'Allow the microphone in your browser, then press Listen again.')}else if(e.error==='network')toast('Speech needs internet. You can still type what you hear.')};
     rec.onend=()=>{if(want)setTimeout(()=>{try{want&&rec.start()}catch{}},250);else mic('Not listening',false)};
     try{rec.start()}catch{mic('Not listening',false)}
@@ -229,7 +261,7 @@ function start(){
   const onAir=()=>!!full||Date.now()-here<5000;
   function vLive(){
     $('#main').innerHTML=`<div id="live">
-    <aside id="order" class="panel"><div class="ph"><h2>Order of service</h2><span class="num" id="ocount"></span></div><ol></ol></aside>
+    <aside id="order" class="panel"><div class="tabs2" role="tablist"><button role="tab" data-pane="order">Service<span class="num" id="ocount"></span></button><button role="tab" data-pane="said">What was said</button></div><div id="pOrder"><h2 class="vh">Order of service</h2><ol></ol></div><div id="pSaid"></div></aside>
     <section id="mid">
       <div id="screens"><article class="panel screen"><div class="cap"><span class="badge">Preview</span><span class="mono" id="pvName"></span></div><div class="slide" id="pv"></div></article>
       <article class="panel screen isl"><div class="cap"><span class="badge live">Live</span><span class="mono" id="lvName"></span></div><div class="slide" id="lv"></div></article></div>
@@ -245,18 +277,19 @@ function start(){
       <article class="panel"><div class="ph"><h2>Next on stage</h2></div><div id="stagePrev" class="dim small"></div></article>
       <article class="panel"><div class="ph"><h2>Sunday Link</h2></div><p class="dim small" id="linkN" style="margin:0 0 10px"></p><div class="stack" style="gap:8px"><button data-a="qr">${ico('qr_code_2',20)}Show scan code</button><button data-a="link">${ico('content_copy',20)}Copy code</button></div></article>
     </aside></div>`;
-    drawVers();drawOrder();drawHeard();drawTray();drawTiles();send();count();tick();
+    drawVers();drawOrder();drawPane();drawHeard();drawTray();drawTiles();send();count();tick();
     $('#two').onchange=e=>{set().two=e.target.checked;$('#second').hidden=!set().two;save();send()};
     $('#second').onchange=e=>useVer('second',e.target.value);$('#more').onchange=e=>e.target.value&&useVer('version',e.target.value);$('#whole').onchange=e=>{set().whole=e.target.checked;save();send();drawTray()};
   }
   function drawTiles(){const t=$('#tiles');if(t)t.innerHTML=[['out','cast','Projector',onAir()],['stage','co_present','Stage display'],['logo','church','Logo',live?.type==='logo'&&!black],['lower','subtitles','Lower third',lower],['remote','remote','Phone remote',phones.size],['rehearse','slideshow',rehearse?'End rehearsal':'Rehearse',rehearse]].map(([a,i,n,on])=>`<button data-a="${a}" class="${on?'on':''}">${ico(i)}${n}</button>`).join('')}
   const drawVers=()=>{if(!$('#vers'))return;$('#more').innerHTML='<option value="">More versions</option>'+vers().slice(4).map(v=>`<option value="${esc(v)}" ${v===set().version?'selected':''}>${esc(v+(Rubix.BIBLES[v]?', '+Rubix.BIBLES[v]:''))}</option>`).join('');$('#vers').innerHTML=MAIN.map(v=>`<button data-ver="${esc(v)}" class="${v===set().version?'on':''}">${esc(v)}<small>${{KJV:'King James',NIV:'Saved verses',BSB:'Modern English',WEB:'Easy English'}[v]}</small></button>`).join('')};
+  function drawPane(){if(!$('#pSaid'))return;$('#pOrder').hidden=pane!=='order';$('#pSaid').hidden=pane!=='said';$('#live').classList.toggle('wide',pane==='said');document.querySelectorAll('[data-pane]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.pane===pane);b.className=b.dataset.pane===pane?'on':''});if(pane==='said')drawSaid()}
   function drawOrder(){const I=D().plan.items,c=I.findIndex(p=>p.id===item.id);$('#ocount').textContent=(c+1)+' / '+I.length;
     $('#order ol').innerHTML=I.map((p,i)=>`<li class="${i===c?'cur':i<c?'done':''}"><button data-item="${p.id}"><span>${esc(p.title)}</span><span class="mono" ${i===c?'id="itemT"':''}>${i<c?'Done':i===c+1&&c>=0?'Next':+p.min+' min'}</span><span class="who">${esc(p.who)}</span></button></li>`).join('')||'<li class="dim">Add items in the Planner.</li>'}
   function drawHeard(){
     const h=$('#heard');if(!h)return;const typed=$('#find')?.value||'',had=document.activeElement?.id==='find',x=pend?.sure&&pend.hits[0];
-    h.innerHTML=`<div class="hd"><div class="grow"><span class="lab">${ico('mic',18)}Words heard</span><div id="words">${esc(heard||(want?'Waiting for the preacher…':'Press Listen to follow the preacher, or type below.'))}</div></div>${x?`<div id="hit"><b>${esc(x.label)}</b><span class="mono">${Math.round(x.score*100)}% match</span></div><button data-a="dismiss">Dismiss<kbd>Esc</kbd></button>`:''}</div>
-      <form class="row" id="findF" style="margin-top:12px"><input id="find" placeholder="John 3:16, or: for God so loved the world" aria-label="Find a verse" autocomplete="off"><button>${ico('search',20)}Find<kbd>/</kbd></button></form>
+    h.innerHTML=`<div class="hd"><div class="grow"><span class="lab">${ico('mic',18)}Words heard</span><div id="words">${esc(heard||(want?'Waiting for the preacher…':'Press Listen to follow the preacher, or type below.'))}</div></div>${x?`<div id="hit"><b>${esc(x.label)}</b><span class="mono">${Math.round(x.score*100)}% match</span></div><button data-a="dismiss">Dismiss<kbd>Esc</kbd></button>`:also?`<button data-a="also">Also heard: ${esc(also.label)}</button>`:''}</div>
+      <form class="row" id="findF" style="margin-top:12px"><input id="find" placeholder="John 3:16, a quote, or a few words" aria-label="Find a verse" autocomplete="off"><button>${ico('search',20)}Find<kbd>/</kbd></button></form>
       ${pend&&!pend.sure?`<div id="opts"><div class="row"><span class="grow">Not sure which verse. Pick one or search.</span><button class="bare" data-a="dismiss">Dismiss<kbd>Esc</kbd></button></div>${pend.hits.map((x,n)=>`<button data-opt="${n}"><kbd>${n+1}</kbd><b>${esc(x.label)}</b><span>${esc(SC.text(SC.fromIndex(x.i),x.ver))}</span><span class="mono">${Math.round(x.score*100)}%</span></button>`).join('')}</div>`:''}`;
     $('#find').value=typed;if(had)$('#find').focus();
     $('#findF').onsubmit=e=>{e.preventDefault();const v=$('#find').value.trim();if(!v)return;$('#find').blur();pend=null;detect(v,true)};
@@ -354,9 +387,11 @@ function start(){
     if(d.a&&ACT[d.a])return ACT[d.a]();
     if(d.t){tab=d.t;if(view!=='live'){view='live';draw()}else{drawTray();drawDock()}return}
     if(d.ver)return useVer('version',d.ver);
+    if(d.pane){pane=d.pane;drawPane();return}
+    if(d.a==='also'&&also)return choose(also.i,also.last);
     if(d.item)return pickItem(d.item);
     if(d.opt)return accept(+d.opt);
-    if(d.verse)return preview({type:'verse',i:+d.verse,lower});
+    if(d.verse){hold=Date.now()+30000;pend=null;preview({type:'verse',i:+d.verse,lower});drawHeard();return}
     if(d.song)return preview({type:'song',id:songSel,n:+d.song,lower});
     if(d.ann)return preview({type:'ann',id:d.ann,lower});
     if(d.min)return preview({type:'count',min:+d.min,label:$('#cl').value});
@@ -442,6 +477,7 @@ function start(){
   function vSetup(){
     const s=set();
     $('#main').innerHTML=`<div class="page narrow panel" style="padding:22px"><div class="row"><h2 class="grow" style="font-size:24px">Settings</h2>${Rubix.hub()?'<button id="c-hub">Switch to the Personal app</button>':''}</div>
+    ${Rubix.install.can()?`<div class="panel"><h3>Install Media Team on this device</h3>${Rubix.install.html()}</div>`:''}
     <label>Look<select id="c-theme">${[['dark','Dark, best for a dark room'],['light','Light, best for a bright room'],['auto','Same as this computer']].map(([k,v])=>`<option value="${k}" ${k===s.theme?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Church name on the logo screen<input id="c-church" value="${esc(s.church)}"></label>
     <label>Address of your Personal app, for the scan code<input id="c-link" type="url" value="${esc(s.link)}" placeholder="${esc(memberLink()||'https://yourname.github.io/church/personal/')}"></label>
@@ -454,6 +490,7 @@ function start(){
     ${D().versions.map(v=>`<div class="row"><span class="grow">${esc(v)}</span><button class="bare" data-rv="${esc(v)}">Remove</button></div>`).join('')}
     <div class="row wrap"><input id="vn" placeholder="Short name, such as TWI" aria-label="Version short name" maxlength="8" style="flex:1 1 180px"><input type="file" id="vf" accept=".txt,.csv,.tsv" aria-label="Bible text file" style="flex:1 1 220px"></div></div>`;
     for(const k of['church','lang','fx','lines','sermon'])$('#c-'+k).onchange=e=>{let v=e.target.value;if(k==='lines'||k==='sermon')v=Math.max(1,+v||1);s[k]=v;if(k==='sermon'&&!timer.at)timer.min=v;save()};
+    Rubix.install.bind(draw);
     if($('#c-hub'))$('#c-hub').onclick=Rubix.leave;
     $('#c-theme').onchange=e=>{s.theme=e.target.value;save();UI.theme(s.theme);draw()};
     $('#c-link').onchange=e=>{let v=e.target.value.trim();if(v&&!/^https?:\/\//.test(v))v='https://'+v;s.link=v.split('#')[0];e.target.value=s.link;save()};

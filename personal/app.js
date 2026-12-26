@@ -44,18 +44,21 @@ const lastSermon=()=>D().notes.filter(n=>n.messages?.length).sort((a,b)=>b.date.
 const planRef=()=>{let k=D().read.n%89,b=39;while(k>=SC.COUNTS[b].length){k-=SC.COUNTS[b].length;b++}return{b,c:k+1,name:SC.NAMES[b]+' '+(k+1)}};
 const streak=()=>{let n=0,i=D().read.days.includes(today())?0:-1;while(D().read.days.includes(day(i))){n++;i--}return n};
 function vHome(){
+  let later=false;try{later=!!localStorage.getItem('rubix-install-later')}catch{}const inst=Rubix.install.can()&&!later;
   const h=new Date().getHours(),s=lastSermon(),wd=new Date().getDay(),mi=wd>=1&&wd<=5?wd-1:-1,v=votd(),p=planRef(),done=D().read.days.includes(today());
   const due=D().notes.flatMap(n=>(n.todo||[]).map((t,i)=>({...t,n,i}))).filter(t=>!locked()&&!t.done&&t.t&&(!t.due||t.due<=day(1)));
   const give=((set().remind==='sunday'&&wd===0)||(set().remind==='payday'&&new Date().getDate()===+set().payday))&&!D().gifts.some(g=>g.date===today());
   const sample=[...D().notes,...D().gifts,...D().prayers].some(x=>x.sample);
   $('#app').innerHTML=`<div class="row" style="align-items:flex-start"><div class="grow"><p class="dim" style="margin:0 0 2px">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</p><h1>${tw('Good '+(h<12?'morning':h<17?'afternoon':'evening'))}${set().name?', '+esc(set().name):''}</h1></div><button class="sq small" id="mode" aria-label="Change between dark and light">${ico(UI.isDark()?'light_mode':'dark_mode',24)}</button></div>
   <section id="votd"><div class="row"><h3 class="grow">Verse of the day</h3><button id="share">${ico('share',20)}Share</button></div><p>${esc(vtext(v))}</p><span class="ref">${v.label} ${set().ver}</span></section>
+  ${inst?`<section class="card" id="inst"><h3>Put this app on your phone</h3><p class="dim">It opens like any other app and works without internet. Do this before you start writing.</p>${Rubix.install.html()}<button class="text" id="inNo">Not now</button></section>`:''}
   ${s?`<section class="card soft"><h3>From Sunday's sermon</h3><p>${esc(mi>=0?s.messages[mi]||s.summary:s.summary)}</p><p class="dim sm">${esc(s.topic)}${mi>=0?', day '+(mi+1)+' of 5':''}</p></section>`:''}
   <button class="go wide" id="jr" style="margin:22px 0">Start a journey${ico('arrow_forward')}</button>
   <div class="list"><button id="rd"><span class="grow"><b>${done?'You have read today':"Today's reading"}</b><br><span class="dim sm">${done?D().read.n%89+' of 89 Gospel chapters':p.name}${streak()?', '+streak()+' day'+(streak()>1?'s':'')+' in a row':''}</span></span>${ico(done?'check':'chevron_right',26)}</button>
   ${give?`<button id="gv"><span class="grow"><b>Record your giving</b></span>${ico('chevron_right',26)}</button>`:''}</div>
   ${due.length?`<h2>To do</h2><div class="list">${due.map(t=>`<label class="check"><input type="checkbox" data-n="${t.n.id}" data-i="${t.i}"><span>${esc(t.t)}<br><span class="dim sm">${t.due?(t.due<today()?'Was due ':'Due ')+nice(t.due):esc(t.n.topic)}</span></span></label>`).join('')}</div>`:''}
   ${sample?'<div class="card soft"><p>The notes, prayers and giving here are samples to show you around.</p><button id="clr" style="margin-top:8px">Clear samples</button></div>':''}`;
+  if(inst){Rubix.install.bind(draw);$('#inNo').onclick=()=>{try{localStorage.setItem('rubix-install-later','1')}catch{}draw()}}
   $('#mode').onclick=()=>{set().theme=UI.isDark()?'light':'dark';save();draw()};
   $('#jr').onclick=()=>go('journey');$('#rd').onclick=()=>go('home','read');$('#share').onclick=()=>shareVerse(v);if(give)$('#gv').onclick=()=>go('giving','gift');
   $('#app').querySelectorAll('[data-n]').forEach(c=>c.onchange=()=>{D().notes.find(n=>n.id===c.dataset.n).todo[c.dataset.i].done=true;save();toast('Well done.');setTimeout(()=>view==='home'&&!sub&&draw(),500)});
@@ -138,7 +141,7 @@ function vArrived(){const p=vArrived.p;
 /* ---------- speech to text ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const noMic=()=>toast(hosted?'Voice is not available here. Type instead, or open the app in Chrome from your own site.':'Voice needs Chrome and microphone permission. You can type instead.');
-function dictate(btn,box_){let r=null;const at=()=>typeof box_==='function'?box_():box_;const label=btn.textContent;btn.onclick=()=>{if(r){r.stop();return}if(!SR)return noMic();const x=new SR();x.lang=set().lang;x.continuous=true;x.onstart=()=>{r=x;btn.textContent='Stop listening'};x.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){const box=at();box.value=(box.value+' '+e.results[i][0].transcript.trim()).trim();box.dispatchEvent(new Event('input'))}};x.onerror=e=>{if(/not-allowed|service|capture/.test(e.error))noMic()};x.onend=()=>{r=null;btn.textContent=label};try{x.start()}catch{}}}
+function dictate(btn,box_){let r=null;const at=()=>typeof box_==='function'?box_():box_;const label=btn.textContent;btn.onclick=()=>{if(r){r.stop();return}if(!SR)return noMic();const x=new SR();x.lang=set().lang;x.continuous=true;x.onstart=()=>{r=x;btn.textContent='Stop listening'};const nu=Rubix.fresh();x.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){const box=at();box.value=(box.value+' '+nu(e.results[i][0].transcript)).trim();box.dispatchEvent(new Event('input'))}};x.onerror=e=>{if(/not-allowed|service|capture/.test(e.error))noMic()};x.onend=()=>{r=null;btn.textContent=label};try{x.start()}catch{}}}
 
 /* ---------- notebook ---------- */
 const testimony=n=>[n.test,n.proof].filter(Boolean).join('\n')||(n.kind==='journey'?n.body:'');
@@ -264,7 +267,7 @@ function vRecord(){
   $('#r-topic').oninput=e=>R.topic=e.target.value;$('#r-text').oninput=e=>R.text=e.target.value;$('#back').onclick=()=>go('notes');
   $('#rb').onclick=()=>{if(rec){stopRec();t();return}if(!SR)return noMic();const x=new SR();x.lang=set().lang;x.continuous=true;
     x.onstart=()=>{if(!R.at)R.at=Date.now();navigator.wakeLock?.request('screen').then(w=>R?R.wake=w:w.release()).catch(()=>{})};
-    x.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal&&R){R.text=(R.text+' '+e.results[i][0].transcript.trim()+'.').trim();const b=$('#r-text');if(b){b.value=R.text;b.scrollTop=b.scrollHeight}}};
+    let nu=Rubix.fresh();x.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal&&R){const w=nu(e.results[i][0].transcript);if(!w)continue;R.text=(R.text+' '+w+'.').trim();const b=$('#r-text');if(b){b.value=R.text;b.scrollTop=b.scrollHeight}}};
     x.onerror=e=>{if(/not-allowed|service|capture/.test(e.error)){stopRec();noMic();t()}else if(e.error==='network')toast('Voice to text needs internet.')};x.onend=()=>{if(rec===x)setTimeout(()=>{try{rec===x&&x.start()}catch{}},250)};rec=x;try{x.start()}catch{}t()};
   $('#fin').onclick=async()=>{
     if(R.text.trim().split(/\s+/).length<20)return toast('There are not enough words yet to make notes.');stopRec();const b=$('#fin');b.disabled=true;b.textContent='Making your notes…';
@@ -317,12 +320,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.n
 function vProfile(){
   const s=set(),opt=(o,v)=>o.map(([k,t])=>`<option value="${k}" ${k==v?'selected':''}>${t}</option>`).join('');
   $('#app').innerHTML=`<div class="row"><h1 class="grow">Profile</h1><claude-share></claude-share></div>
+  ${Rubix.install.can()?`<section class="card"><h2>Put this app on your phone</h2>${Rubix.install.html()}</section>`:''}
   <section class="card"><h2>How it looks</h2><div class="seg" id="seg" role="group" aria-label="Light or dark">${[['light','Light'],['dark','Dark'],['auto','Auto']].map(([k,t])=>`<button data-th="${k}" class="${look()===k?'on':''}" aria-pressed="${look()===k}">${k==='auto'?'':ico(k+'_mode',22)}${t}</button>`).join('')}</div><p class="dim sm">Auto follows your phone.</p><label class="check"><input type="checkbox" id="p-large" ${s.large?'checked':''}>Larger text</label><label class="check"><input type="checkbox" id="p-hand" ${s.hand!==false?'checked':''}>Handwriting in my notebook</label><label class="check"><input type="checkbox" id="p-tw" ${s.tw?'checked':''}>Twi menus (first draft)</label></section>
   <section class="card"><h2>About you</h2><label>Your name<input id="p-name" value="${esc(s.name)}"></label><label>Your church<input id="p-church" value="${esc(s.church)}"></label></section>
   <section class="card"><h2>Bible and giving</h2><label>Bible version<select id="p-ver">${opt([['KJV','King James Version'],['BSB','Berean Standard Bible, modern'],['WEB','World English Bible, easy to read'],['ASV','American Standard Version, 1901'],['YLT','Young\'s Literal Translation']],s.ver)}</select></label><label>Money<select id="p-cur">${opt(['GH₵','₦','KSh','R','£','€','$','Ft'].map(x=>[x,x]),s.cur)}</select></label>
   <label>Giving reminder on Home<select id="p-remind">${opt([['sunday','Every Sunday'],['payday','On payday'],['off','Off']],s.remind)}</select></label><label id="pdl" ${s.remind==='payday'?'':'hidden'}>Payday, day of the month<input type="number" id="p-payday" min="1" max="31" value="${+s.payday}"></label></section>
   <section class="card"><h2>Notebook lock</h2><p class="dim">Asks for a PIN before Notes, Giving and Profile open. It keeps people who pick up your phone out. It does not encrypt the files.</p>${s.pin?'<button id="px">Turn off lock</button>':'<form id="pn" class="row"><input id="p1" type="password" inputmode="numeric" autocomplete="off" minlength="4" maxlength="12" pattern="[0-9]{4,12}" required placeholder="4 or more numbers" aria-label="New PIN"><button>Set PIN</button></form>'}</section>
   <section class="card"><h2>Backup</h2><p class="dim">Your notes and giving are saved on this device. Keep a backup if you change phones. Photos and audio are not included. Anyone who opens the backup file can read it.</p><button id="bk">Download backup</button><label>Restore a backup<input type="file" id="rsf" accept=".json"></label></section>${Rubix.hub()?'<button class="wide" id="hub" style="margin-top:20px">Switch to the Media Team app</button>':''}`;
+  Rubix.install.bind(draw);
   if($('#hub'))$('#hub').onclick=Rubix.leave;
   $('#seg').onclick=e=>{const t=e.target.closest('button')?.dataset.th;if(t){s.theme=t;save();const y=scrollY;draw();scrollTo(0,y)}};
   for(const k of['name','church','ver','cur','remind','payday','large','hand','tw'])$('#p-'+k).onchange=e=>{s[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(k==='ver')Rubix.bible(s.ver).then(()=>toast('Your Bible is now '+s.ver+'.')).catch(()=>{s.ver='KJV';save();toast('That Bible did not load. Check your internet and try again.');draw()});if(k==='remind')$('#pdl').hidden=s.remind!=='payday';if(k==='large'||k==='hand'||k==='tw'){const y=scrollY;draw();scrollTo(0,y)}};
@@ -331,7 +336,7 @@ function vProfile(){
   $('#bk').onclick=async()=>toast(await Rubix.download('rubix church backup '+today()+'.json',JSON.stringify({rubix:1,data:{...D(),set:{...s,pin:null}}}),'application/json')?'Backup saved.':'Download was not allowed here.');
   $('#rsf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(o.rubix!==1||!Array.isArray(o.data.notes)||!Array.isArray(o.data.gifts))throw 0;{const pin=set().pin;store.data=Object.assign(structuredClone(DEF),o.data);set().pin=pin}save();draw();toast('Backup restored.')}catch{toast('This is not a RUBIX backup file.')}};
 }
-draw();
+draw();addEventListener('rubix-install',()=>{if(!sub&&(view==='home'))draw()});
 const fromScan=()=>{if(/RUBIX\d\./.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname);bring(h)}};fromScan();addEventListener('hashchange',fromScan);
 Promise.all([Rubix.bible('KJV'),Rubix.bible('BSB'),Rubix.bible(set().ver).catch(()=>{})]).then(()=>{ready=true;if(!open_&&sub!=='gift'&&sub!=='record'&&view!=='profile')draw()}).catch(()=>toast('The Bible did not load. Check your internet and open the app again.'));
 }

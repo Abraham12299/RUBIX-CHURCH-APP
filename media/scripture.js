@@ -29,8 +29,11 @@ function digits(text){
   }
   return out.join(' ');
 }
+const ORD='first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ');
+const ORDRE=new RegExp('\\b(?:('+Object.keys(TENS).join('|')+') )?('+ORD.join('|')+') (chapter|verse)\\b','g');
 function clean(t){
   t = t.toLowerCase().replace(/[\u2010-\u2015]/g,'-').replace(/[\u2018\u2019']/g,'').replace(/(\d)\s*:\s*(\d)/g,'$1:$2').replace(/(\d)\s*-\s*(\d)/g,'$1-$2').replace(/[^a-z0-9:\- ]+/g,' ').replace(/\s+/g,' ').trim();
+  t = t.replace(ORDRE,(_,a,b,c)=>c+' '+((a?TENS[a]:0)+(b?ORD.indexOf(b)+1:0))).replace(/\b(\d+)(?:st|nd|rd|th) (chapter|verse)\b/g,'$2 $1').replace(/\b(matthew|mark|luke|john)s gospel\b/g,'$1').replace(/\bchapter and verse\b/g,'');
   t = digits(t);
   return t.replace(/\b(first|1st|i) (?=[a-z])/g,'1 ').replace(/\b(second|2nd|ii) (?=[a-z])/g,'2 ').replace(/\b(third|3rd|iii) (?=[a-z])/g,'3 ');
 }
@@ -44,6 +47,11 @@ function parse(text){
   const t = clean(text), found = [], seen = new Set(); let m; RE.lastIndex=0;
   while((m=RE.exec(t))){
     const b=BOOK[m[1]]; let c=+m[2], v=m[3]?+m[3]:null, e=m[4]?+m[4]:null;
+    if(v==null&&e!=null&&/verse/.test(m[0])){ v=e; e=null; }     // "John 3 and verse 16"
+    if(v==null){                                                 // "John chapter 3 ... let us read from verse 16"
+      const rest=t.slice(RE.lastIndex), g=rest.match(/^(?: (?!verse)\S+){0,9}? verses? (\d+)(?:(?:-| to | through | and )(?:verses? )?(\d+))?/);
+      if(g&&!new RegExp('\\b(?:'+ALT+') (?:chapter )?\\d').test(g[0])&&valid(b,c,+g[1])){ v=+g[1]; e=g[2]?+g[2]:null; }
+    }
     if(COUNTS[b].length===1 && v==null){ v=c; c=1; }            // Jude 5
     if(!valid(b,c,null) && v==null){                             // "John 316" heard as one number
       const s=m[2];
@@ -66,7 +74,7 @@ let index=null;
 function learn(ver){
   const B=(window.RUBIX_BIBLE||{})[ver]; if(!B||!index) return; const post=new Map();
   B.forEach((t,i)=>{ if(t) for(const w of new Set(norm(t))) if(!STOP.has(w)){ let p=post.get(w); if(!p) post.set(w,p=[]); p.push(i); } });
-  index[ver]=post;
+  index[ver]=post; seenWin.clear(); delete toks[ver];
 }
 function build(){ if(index) return; index={}; learn('KJV'); learn('BSB'); learn('NIV'); }
 const FILL=/^(the bible says|the bible said|the verse that says|the word of god says|the scripture says|it says|it is written( that)?|remember( that)?)\s+/;
@@ -89,9 +97,67 @@ function quote(input,{windows=true}={}){
   for(const s of spans) for(const ver in index) for(const r of scoreIn(ver,s)){ const o=best.get(r.i); if(!o||o.score<r.score) best.set(r.i,r); }
   return [...best.values()].sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,3).map(r=>({ref:fromIndex(r.i),ver:r.ver,score:Math.min(.99,r.score)}));
 }
+// Listening to a running conversation. Finds the stretch of speech that lines up best with a verse,
+// so ordinary talk before and after it does not matter, and a few wrong or missing words are forgiven.
+// Words people say all the time in church. They help a match a little, but never make one.
+const CHAT=new Set('do does did done know knows knew what when where why how even up down out go going goes went come comes came now then than can could would should am been being very good morning night again because about some any every more much many man men get got let say says saying speak told tell amen hallelujah thank thanks praise glory lord god jesus christ father holy name people day today things thing one two time over after before into here back look see make made take way who whom these those us myself himself themselves pray wait give want just like think need always never everything nothing something right left stand sit please brother brothers sister sisters son house church'.split(' '));
+const FAMOUS=new Set(); // verses preached most often: a slightly weaker match is enough
+'Genesis 1:1-3,Genesis 1:26-28,Genesis 12:2-3,Genesis 28:15-16,Genesis 50:20,Exodus 14:13-14,Exodus 20:3-17,Exodus 33:14,Numbers 6:24-26,Numbers 23:19,Deuteronomy 6:4-7,Deuteronomy 8:18,Deuteronomy 28:1-13,Deuteronomy 31:6,Joshua 1:8-9,Joshua 24:15,1 Samuel 16:7,2 Chronicles 7:14,Nehemiah 8:10,Job 1:21,Job 19:25,Job 22:28,Psalm 1:1-3,Psalm 19:14,Psalm 23:1-6,Psalm 24:1,Psalm 24:7,Psalm 27:1-4,Psalm 30:5,Psalm 34:8,Psalm 34:19,Psalm 37:4-5,Psalm 37:25,Psalm 42:1,Psalm 46:1,Psalm 46:10,Psalm 51:10,Psalm 55:22,Psalm 91:1-11,Psalm 100:1-5,Psalm 103:1-5,Psalm 118:24,Psalm 119:11,Psalm 119:105,Psalm 121:1-8,Psalm 122:1,Psalm 127:1-3,Psalm 133:1,Psalm 139:14,Psalm 150:6,Proverbs 3:5-10,Proverbs 4:23,Proverbs 16:3,Proverbs 18:21-24,Proverbs 22:6,Proverbs 27:17,Proverbs 29:18,Ecclesiastes 3:1,Isaiah 1:18,Isaiah 7:14,Isaiah 9:6,Isaiah 26:3,Isaiah 40:28-31,Isaiah 41:10,Isaiah 43:2,Isaiah 43:18-19,Isaiah 53:4-5,Isaiah 54:17,Isaiah 55:8-11,Isaiah 60:1,Isaiah 61:1,Jeremiah 1:5,Jeremiah 29:11-13,Jeremiah 33:3,Lamentations 3:22-23,Ezekiel 37:3-4,Daniel 3:17-18,Hosea 4:6,Joel 2:25-28,Micah 6:8,Habakkuk 2:2-4,Zechariah 4:6,Malachi 3:8-10,Matthew 4:4,Matthew 5:3-16,Matthew 6:9-13,Matthew 6:19-21,Matthew 6:33-34,Matthew 7:1,Matthew 7:7-12,Matthew 11:28-30,Matthew 16:18,Matthew 16:24-26,Matthew 17:20,Matthew 18:18-20,Matthew 19:26,Matthew 21:22,Matthew 22:37-39,Matthew 24:35,Matthew 28:18-20,Mark 9:23,Mark 10:27,Mark 11:22-25,Mark 16:15-18,Luke 1:37,Luke 6:31,Luke 6:38,Luke 10:19,Luke 11:9,John 1:1-5,John 1:12,John 1:14,John 3:3,John 3:16-17,John 4:24,John 8:12,John 8:32,John 8:36,John 10:10-11,John 11:25,John 11:35,John 13:34-35,John 14:1-6,John 14:27,John 15:5,John 15:7,John 15:13,John 16:33,Acts 1:8,Acts 2:38,Acts 3:6,Acts 4:12,Acts 16:31,Acts 17:28,Romans 1:16,Romans 3:23,Romans 5:8,Romans 6:23,Romans 8:1,Romans 8:18,Romans 8:26,Romans 8:28,Romans 8:31,Romans 8:37-39,Romans 10:9-10,Romans 10:17,Romans 12:1-2,1 Corinthians 2:9,1 Corinthians 6:19,1 Corinthians 10:13,1 Corinthians 13:4-8,1 Corinthians 13:13,1 Corinthians 15:55-58,2 Corinthians 3:17,2 Corinthians 4:18,2 Corinthians 5:7,2 Corinthians 5:17,2 Corinthians 5:21,2 Corinthians 8:9,2 Corinthians 9:6-8,2 Corinthians 10:4-5,2 Corinthians 12:9,Galatians 2:20,Galatians 5:22-23,Galatians 6:7-9,Ephesians 2:8-10,Ephesians 3:20,Ephesians 4:32,Ephesians 6:1-2,Ephesians 6:10-17,Philippians 1:6,Philippians 2:5-11,Philippians 3:13-14,Philippians 4:4-8,Philippians 4:13,Philippians 4:19,Colossians 3:2,Colossians 3:23,1 Thessalonians 5:16-18,2 Thessalonians 3:3,1 Timothy 6:10,1 Timothy 6:12,2 Timothy 1:7,2 Timothy 2:15,2 Timothy 3:16,2 Timothy 4:7,Hebrews 4:12,Hebrews 4:16,Hebrews 10:25,Hebrews 11:1,Hebrews 11:6,Hebrews 12:1-2,Hebrews 13:5,Hebrews 13:8,James 1:2-5,James 1:22,James 2:17,James 4:7-8,James 5:14-16,1 Peter 2:9,1 Peter 2:24,1 Peter 5:7-8,2 Peter 3:9,1 John 1:9,1 John 3:16,1 John 4:4,1 John 4:7-8,1 John 5:14,3 John 1:2,Revelation 3:20,Revelation 12:11,Revelation 21:4'.split(',').forEach(x=>{const f=parse(x)[0];if(f)for(let i=f.start;i<=f.end;i++)FAMOUS.add(i)});
+const seenWin=new Map(), toks={}, acc=new Float32Array(31102);
+const tok=(ver,i)=>(toks[ver]??=[])[i]??=norm(window.RUBIX_BIBLE[ver][i]||'');
+const idfOf=(ver,w)=>{const p=index[ver].get(w);return p?Math.min(8,Math.log(31102/(p.length+1))):0};
+const near=(a,b)=>a===b||(a.length>3&&b.length>3&&Math.abs(a.length-b.length)<4&&(a.startsWith(b)||b.startsWith(a)));
+function candidates(win){
+  const key=win.join(' '); let out=seenWin.get(key); if(out) return out; out=[];
+  for(const ver in index){
+    const touched=[]; for(const w of new Set(win)){ if(STOP.has(w)) continue; const p=index[ver].get(w); if(!p||p.length>5000) continue; const v=idfOf(ver,w); for(const i of p){ if(!acc[i]) touched.push(i); acc[i]+=v; } }
+    const top=[]; for(const i of touched){ if(acc[i]>5&&(top.length<14||acc[i]>acc[top[13]])){ let k=top.length<14?top.length:13; while(k>0&&acc[top[k-1]]<acc[i]){ top[k]=top[k-1]; k--; } top[k]=i; } }
+    for(const i of touched) if(acc[i]>4.5&&FAMOUS.has(i)&&!top.includes(i)) top.push(i); for(const i of top) out.push([ver,i]); for(const i of touched) acc[i]=0;
+  }
+  if(seenWin.size>400) seenWin.clear(); seenWin.set(key,out); return out;
+}
+function align(a,ver,i){
+  const b=tok(ver,i), m=b.length, S=[new Float32Array(m+1),new Float32Array(m+1)], M=[Array(m+1).fill(null),Array(m+1).fill(null)]; let best=null, top=0;
+  for(let x=1;x<=a.length;x++){
+    const P=S[(x-1)&1], C=S[x&1], PM=M[(x-1)&1], CM=M[x&1]; C[0]=0;
+    for(let y=1;y<=m;y++){
+      const hit=near(a[x-1],b[y-1]), g=hit?(STOP.has(b[y-1])?1:CHAT.has(b[y-1])?1.3:Math.max(1.5,idfOf(ver,b[y-1])*(a[x-1]===b[y-1]?1:.8))):0;
+      const d=P[y-1]+(hit?g:-2.5), u=P[y]-1.5, l=C[y-1]-1.5, v=Math.max(0,d,u,l); C[y]=v;
+      if(!v){ CM[y]=null; continue; }
+      if(v===d){ const o=P[y-1]>0?PM[y-1]:null; CM[y]=hit?{x0:o?o.x0:x,y0:o?o.y0:y,n:(o?o.n:0)+1,k:(o?o.k:0)+(STOP.has(b[y-1])||CHAT.has(b[y-1])?0:1),info:(o?o.info:0)+g}:o; }
+      else CM[y]=v===u?PM[y]:CM[y-1];
+      if(hit&&v>top&&CM[y]){ top=v; best={...CM[y],x1:x,y1:y}; }
+    }
+  }
+  if(!best) return null;
+  const span=(best.x1-best.x0+1)+(best.y1-best.y0+1), full=best.n/m;
+  best.score=2*best.n/span*Math.min(1,Math.max(best.info/14,full>.85&&best.n>3?.9:0)); return best;
+}
+function hear(input,{min=5,floor=.55,keep=3}={}){
+  build(); const a=norm(input).slice(-45); if(a.length<min) return [];
+  const cand=new Map(), W=9; for(let s=Math.max(0,a.length-W);;s-=3){ const q=Math.max(0,s); for(const c of candidates(a.slice(q,q+W))) cand.set(c[0]+c[1],c); if(s<=0) break; }
+  const best=new Map();
+  for(const [ver,i] of cand.values()){ const r=align(a,ver,i); if(!r||r.n<min) continue; if(FAMOUS.has(i)&&r.k) r.score*=1.25; if((r.k<2&&!FAMOUS.has(i))||!r.k||r.score<(FAMOUS.has(i)?floor*.8:floor)) continue; const o=best.get(i); if(!o||o.score<r.score) best.set(i,{...r,i,ver}); }
+  const all=[...best.values()].sort((p,q)=>q.score-p.score||q.info-p.info||p.i-q.i);
+  // A phrase that many verses share ("give thanks to the Lord") says nothing about which verse it is.
+  if(all.length>3&&!FAMOUS.has(all[0].i)&&all[0].info-all[3].info<2&&all[0].score-all[3].score<.05) return [];
+  return all.slice(0,keep).map(r=>({ref:fromIndex(r.i),ver:r.ver,score:Math.min(.99,r.score),info:r.info,from:r.x0-1,to:r.x1,back:a.length-r.x1,words:a.slice(r.x0-1,r.x1).join(' ')}));
+}
+// What the operator selected or typed: a reference, a quote, or just a few key words.
+function search(input,keep=8){
+  const refs=parse(input); if(refs.length) return refs.slice(0,keep).map(ref=>({ref,score:.99}));
+  build(); const q=[...new Set(norm(input))], out=new Map();
+  for(const h of hear(input,{min:3,floor:.4,keep})) out.set(h.ref.start,{ref:h.ref,score:h.score,ver:h.ver});
+  const k=q.filter(w=>!STOP.has(w)); const use=k.length?k:q;
+  for(const ver in index){
+    const val=w=>idfOf(ver,w)*(CHAT.has(w)?.3:1)**2, tot=use.reduce((a,w)=>a+(Math.max(...Object.keys(index).map(v=>idfOf(v,w)))||8)*(CHAT.has(w)?.09:1),0)||1, n=new Map(); for(const w of use) for(const i of index[ver].get(w)||[]) n.set(i,(n.get(i)||0)+val(w)*(FAMOUS.has(i)?1.1:1));
+    for(const [i,c] of [...n].filter(x=>x[1]>=tot*.3).sort((x,y)=>y[1]-x[1]||tok(ver,x[0]).length-tok(ver,y[0]).length).slice(0,keep)) { const sc=Math.min(.5,.5*c/tot), o=out.get(i); if(!o||o.score<sc) out.set(i,{ref:fromIndex(i),score:sc,ver}); }
+  }
+  return [...out.values()].sort((x,y)=>y.score-x.score).slice(0,keep);
+}
 // Sunday Link: the small code that carries a service from the media desk to members.
 const enc=o=>'RUBIX2.'+o.d.replace(/-/g,'')+'.'+btoa(String.fromCharCode(...new TextEncoder().encode(String(o.t||'').slice(0,80)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'.'+o.s.map(x=>parse(x)[0]).filter(Boolean).map(r=>r.start.toString(36)).join('-');
 const un64=x=>new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
 function dec(s){ try{ const k=String(s).match(/RUBIX2\.(\d{4})(\d\d)(\d\d)\.([\w-]*)\.([0-9a-z-]*)/); if(k) return {d:k[1]+'-'+k[2]+'-'+k[3],t:un64(k[4]),s:k[5].split('-').map(x=>parseInt(x,36)).filter(i=>i>=0&&i<31102).slice(0,80).map(i=>fromIndex(i).label)}; const m=String(s).match(/RUBIX1\.([\w-]+)/); if(!m) return null; const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))); return o&&Array.isArray(o.s)?o:null; }catch{ return null; } }
-window.Scripture={learn,NAMES,COUNTS,START,parse,quote,text,fromIndex,mk,build,clean,encodeService:enc,decodeService:dec};
+window.Scripture={learn,hear,search,NAMES,COUNTS,START,parse,quote,text,fromIndex,mk,build,clean,encodeService:enc,decodeService:dec};
 })();
