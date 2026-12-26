@@ -30,7 +30,7 @@ Praising my Saviour all the day long;
 This is my story, this is my song,
 Praising my Saviour all the day long.`;
 const DEF={
-  set:{church:'RUBIX CHURCH',link:'',version:'KJV',second:'BSB',two:false,fx:'fade',theme:'dark',lang:'en-GH',voice:false,green:false,lines:4,sermon:40,bg:''},
+  set:{church:'RUBIX CHURCH',link:'',version:'KJV',second:'BSB',two:false,fx:'fade',theme:'dark',follow:true,lang:'en-GH',voice:false,green:false,lines:4,sermon:40,bg:''},
   songs:[{id:'s1',title:'Amazing Grace',by:'John Newton',key:'G',text:HYMN1},{id:'s2',title:'Blessed Assurance',by:'Fanny Crosby',key:'D',text:HYMN2}],
   anns:[{id:'a1',title:'Welcome to church',body:'We are glad you are here'},{id:'a2',title:'Offering',body:'God loves a cheerful giver\n2 Corinthians 9:7'},{id:'a3',title:'Walking by Faith',body:'Sunday sermon'}],
   media:[],versions:[],
@@ -116,10 +116,14 @@ function start(){
     try{if(Rubix.BIBLES[v]&&!window.RUBIX_BIBLE?.[v]){await Rubix.bible(v);show()}}catch{toast(v+' did not load. Check your internet, then choose it again.');set()[k]=k==='version'?'KJV':'BSB';save();show()}}
 
   // A "source" is something that can be shown and stepped through: {type,...}
+  const HEAD=/^(?:(?:pre-?\s?)?chorus|verse|bridge|refrain|intro|outro|tag|ending|vamp|solo|all|choir)\s*\d*\s*[:.]?$/i, made=new Map();
   function songSlides(s){
+    const c=made.get(s.id);if(c&&c.t===s.text&&c.l===+set().lines)return c.o;const o=cutSong(s);made.set(s.id,{t:s.text,l:+set().lines,o});return o;
+  }
+  function cutSong(s){
     const out=[];let name='Verse',buf=[];
     const flush=()=>{const L=buf.join('\n').trim().split('\n').filter((x,i,a)=>x.trim());for(let i=0;i<L.length;i+=+set().lines)out.push({name:name+(L.length>set().lines?' ('+(i/set().lines+1)+')':''),raw:L.slice(i,i+ +set().lines).join('\n')});buf=[]};
-    for(const l of s.text.split('\n')){const h=l.trim().match(/^\[([^\]]{3,})\]$/);if(h&&!CH.test(l.trim())){flush();name=h[1]}else if(!l.trim()&&buf.length){flush()}else buf.push(l);CH.lastIndex=0}
+    for(const l of s.text.split('\n')){const h=l.trim().match(/^\[([^\]]{3,})\]$/);if(h&&!CH.test(l.trim())){flush();name=h[1]}else if(HEAD.test(l.trim())){flush();name=l.trim().replace(/[:.]$/,'')}else if(!l.trim()&&buf.length){flush()}else buf.push(l);CH.lastIndex=0}
     flush();return out.map(o=>({...o,text:o.raw.replace(CH,'').trim()}));
   }
   const bgOf=()=>{const m=D().media.find(m=>m.id===set().bg);return m?{bg:m.id,bgv:m.video}:{}};
@@ -159,15 +163,35 @@ function start(){
   }
   const name=s=>!s?'Empty':s.type==='verse'?part(s).label:s.type==='song'?(D().songs.find(x=>x.id===s.id)?.title||''):s.type==='ann'?(D().anns.find(x=>x.id===s.id)?.title||''):s.type==='count'?'Countdown':s.type==='logo'?'Logo':s.type==='qr'?'Scan code':'Media';
   function preview(src){prev=src;if(src?.type==='verse'){const r=SC.fromIndex(src.i);bible={b:r.b,c:r.c,v:r.v}}if(src?.type==='song')songSel=src.id;send();drawTray()}
-  function go(src){
-    hold=0;
+  /* following the singing */
+  let fol=null,folId=null,folKey='',paused=false,sung=[],heardNow=[],tune=null,noTune={},lastFind=0,songHits=null,songQ='';
+  const folOn=()=>set().follow!==false&&!paused&&live?.type==='song'&&!black;
+  const songOf=id=>D().songs.find(x=>x.id===id);
+  function follow(src){const S=songOf(src.id);if(!S)return;const T=songSlides(S).map(p=>p.text),k=T.join('|');
+    if(fol&&folId===src.id&&folKey===k)fol.manual(src.n,heardNow.length,Date.now());else{fol=new Follow.Follower(T,src.n,heardNow.length);folId=src.id;folKey=k}tune=null}
+  function findTune(){const now=lastFind=Date.now(),L=D().songs.map(x=>({id:x.id,slides:songSlides(x).map(p=>p.text)})),h=Follow.findSong(heardNow,L);
+      if(h&&!(noTune[h.id]>now)&&!(live?.type==='song'&&live.id===h.id)&&(tune?.id!==h.id||tune.n!==h.n)){const first=tune?.id!==h.id;tune=h;also=null;
+        if(first&&live?.type!=='song'&&hold<now&&!pend?.sure){tab='song';preview({type:'song',id:h.id,n:h.n});drawDock()}else if(!first&&prev?.type==='song'&&prev.id===h.id&&live?.type!=='song'&&hold<now)preview({...prev,n:h.n});
+        drawHeard()}}
+  // Called with every new piece of speech. Returns true while a song is on screen, so sung words are not mistaken for quotes.
+  function singing(part){
+    heardNow=part?sung.concat(Follow.norm(part)):sung.slice();const now=Date.now();
+    if(folOn()&&fol&&folId===live.id){const to=fol.step(heardNow,now);if(to!=null&&to!==live.n)go({...live,n:to},true)}
+    if(now-lastFind>300)findTune();else{clearTimeout(findTune.t);findTune.t=setTimeout(findTune,320)}
+    return live?.type==='song'&&!black}
+  const toggleFollow=()=>{if(!want){paused=false;listen(true);drawCtl();return}paused=!paused;if(!paused&&live?.type==='song'){follow(live);fol.hold=0;fol.avoid=null}drawCtl()};
+  function drawCtl(){const c=$('#ctl');if(!c)return;const song=live?.type==='song';c.hidden=!(song||live?.type==='verse');if(c.hidden)return;
+    const st=!song?'':set().follow===false?'':`<button data-a="follow" class="${want&&!paused?'on':''}" aria-pressed="${want&&!paused}">${ico(want&&!paused?'pause':'mic',20)}${!want?'Listen and follow the singing':paused?'Follow the singing again':'Following the singing'}<kbd>F</kbd></button>`;
+    c.className=st?'three3':'two3';c.innerHTML=`<button data-a="back">${ico('arrow_back')}Back</button>${st}<button data-a="next">Next${ico('arrow_forward')}</button>`}
+  function go(src,auto){
+    hold=0;if(!auto&&also&&(src.type==='song'||src.i===also.i))also=null;if(src.type==='song'){if(!auto)follow(src)}else paused=false;
     live=src.type==='count'&&!src.to?{...src,to:Date.now()+src.min*60000}:src;black=false;
     const lab=src.type==='verse'||src.type==='song'?name(src):null;
     if(lab&&!rehearse&&!(D().log.some(l=>l.name===lab)))
       {D().log.push({t:new Date().toTimeString().slice(0,5),type:src.type,name:lab});save()}
     if(src.type==='verse')lastRef=SC.fromIndex(src.i);
     const n=step(src,1);if(n)prev=n;
-    send();drawTray();drawDock();count();
+    if(src.type==='song'&&!auto&&tab!=='song'&&tab!=='bible')tab='song';send();drawTray();drawDock();drawCtl();count();if(src.type==='song'&&!auto)drawHeard();
   }
   const count=()=>{const e=$('#linkN');if(e)e.textContent=D().log.filter(l=>l.type==='verse').length+' scriptures used so far'};
   function move(d){const n=step(live,d);if(n)go(n)}
@@ -175,22 +199,22 @@ function start(){
   /* detection */
   let feed=[],tags=[],wordNo=0,picked=null,results=null,hold=0,also=null,pane='order',interim='';
   const toHit=(ref,score,why)=>({i:ref.start,last:lastOf(ref),label:ref.whole?SC.NAMES[ref.b]+' '+ref.c:ref.label,score,why});
-  function detect(text,typed){
+  function detect(text,typed,song){
     let hits=[];
     if(typed)hits=ready||SC.parse(text).length?SC.search(text,3).map(h=>toHit(h.ref,h.score)):[];
     else{
       const w=text.split(' '),refIn=n=>SC.parse(w.slice(-n).join(' ')).at(-1),m=lastRef&&SC.clean(w.slice(-14).join(' ')).match(/\bverse (\d+)(?!.*\bverse \d)/);
-      const q=ready?SC.hear(text).filter(h=>h.back<=14):[],near=refIn(14),r=near||(!q.length&&refIn(30));
+      const q=ready&&!song?SC.hear(text).filter(h=>h.back<=14):[],near=refIn(14),r=near||(!song&&!q.length&&refIn(30));
       if(r)hits=[toHit(r,r.whole&&!/chapter|psalm/i.test(text)?.7:.99)];
       else if(q.length)hits=q.map(h=>toHit(h.ref,h.score));
-      else if(m&&+m[1]>=1&&+m[1]<=SC.COUNTS[lastRef.b][lastRef.c-1])hits=[toHit(SC.mk(lastRef.b,lastRef.c,+m[1],+m[1]),.95)];
+      else if(!song&&m&&+m[1]>=1&&+m[1]<=SC.COUNTS[lastRef.b][lastRef.c-1])hits=[toHit(SC.mk(lastRef.b,lastRef.c,+m[1],+m[1]),.95)];
     }
     hits=hits.filter(h=>typed||!(ignored[h.label]>Date.now()));
     if(!hits.length){if(typed){pend=null;drawHeard();toast(ready?'No verse found. Try other words, or a reference like John 3:16.':'The Bible is still loading. Try again in a moment.')}return}
     const sure=hits[0].score>=.75&&(!hits[1]||hits[0].score-hits[1].score>=.12);
     if(!typed&&sure)found(hits[0]);
     // The operator is working on another verse: keep their preview and offer this one beside it.
-    if(!typed&&hold>Date.now()){if(sure&&prev?.i!==hits[0].i&&also?.label!==hits[0].label){also=hits[0];drawHeard()}return}
+    if(!typed&&(song||hold>Date.now())){if(sure&&prev?.i!==hits[0].i&&also?.label!==hits[0].label){also=hits[0];drawHeard()}return}
     const key=hits.map(h=>h.label).join();if(pend?.key===key&&pend.sure===sure)return;
     pend={key,sure,hits:sure?[hits[0]]:hits};also=null;drawHeard();
     if(sure)preview({type:'verse',i:hits[0].i,last:hits[0].last});
@@ -220,8 +244,8 @@ function start(){
     r.onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(+b.dataset.i,+b.dataset.l)}}
   function choose(i,last){pend=null;hold=Date.now()+30000;if(also?.i===i)also=null;preview({type:'verse',i,last});drawHeard();drawRes()}
   function accept(n=0){if(!pend)return;const h=pend.hits[n];if(!h)return;ignored[h.label]=Date.now()+45000;heard='';pend=null;go({type:'verse',i:h.i,last:h.last});drawHeard()}
-  function dismiss(){if(!pend)return;for(const h of pend.hits)ignored[h.label]=Date.now()+45000;heard='';pend=null;drawHeard()}
-  function take(){if(pend?.sure)accept(0);else if(prev)go(prev)}
+  function dismiss(){if(tune){noTune[tune.id]=Date.now()+60000;tune=null;if(!pend)return drawHeard()}if(songHits){songHits=null;if(!pend)return drawHeard()}if(!pend)return;for(const h of pend.hits)ignored[h.label]=Date.now()+45000;heard='';pend=null;drawHeard()}
+  function take(){songHits=null;if(pend?.sure)accept(0);else if(prev)go(prev)}
 
   /* microphone */
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -233,17 +257,17 @@ function start(){
     rec.onstart=()=>{nu=Rubix.fresh();mic('Listening',true)};
     rec.onresult=e=>{let part='';
       for(let i=e.resultIndex;i<e.results.length;i++){const f=e.results[i].isFinal,t=f?nu(e.results[i][0].transcript):e.results[i][0].transcript;
-        if(f){said(t);heard=(heard+' '+t.trim()).trim().split(' ').slice(-45).join(' ');
+        if(f){said(t);sung.push(...Follow.norm(t));heard=(heard+' '+t.trim()).trim().split(' ').slice(-45).join(' ');
           if(set().voice&&/\bnext (slide|verse)\W*$/i.test(t)){move(1);heard=''}
           else if(set().voice&&/\b(previous (slide|verse)|go back)\W*$/i.test(t)){move(-1);heard=''}
         }else part+=t}
-      const all=(heard+' '+part).trim();interim=part.trim();const w=$('#words');if(w)w.textContent=all.split(' ').slice(-24).join(' ');if(all)detect(all);drawInterim()};
+      const all=(heard+' '+part).trim();interim=part.trim();const w=$('#words');if(w)w.textContent=all.split(' ').slice(-24).join(' ');if(all)detect(all,false,singing(part));drawInterim()};
     if(pane!=='said'){pane='said';drawPane()}
     rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){want=false;mic('Mic blocked',false);toast(hosted?'The microphone is not available here. Open the app in Chrome from your own site, or type what you hear.':'Allow the microphone in your browser, then press Listen again.')}else if(e.error==='network')toast('Speech needs internet. You can still type what you hear.')};
     rec.onend=()=>{if(want)setTimeout(()=>{try{want&&rec.start()}catch{}},250);else mic('Not listening',false)};
     try{rec.start()}catch{mic('Not listening',false)}
   }
-  function mic(t,on){$('#micText').textContent=t;$('#mic').classList.toggle('hearing',on);$('#micBtn').innerHTML=ico('mic',20)+(on?'Stop':'Listen')}
+  function mic(t,on){$('#micText').textContent=t;$('#mic').classList.toggle('hearing',on);$('#micBtn').innerHTML=ico('mic',20)+(on?'Stop':'Listen');drawCtl()}
   mic('Not listening',false);
   $('#micBtn').onclick=()=>listen(!want);
 
@@ -266,6 +290,7 @@ function start(){
       <div id="screens"><article class="panel screen"><div class="cap"><span class="badge">Preview</span><span class="mono" id="pvName"></span></div><div class="slide" id="pv"></div></article>
       <article class="panel screen isl"><div class="cap"><span class="badge live">Live</span><span class="mono" id="lvName"></span></div><div class="slide" id="lv"></div></article></div>
       <button class="go" id="takeBtn" data-a="take">${ico('send')}Send live<kbd>Space</kbd></button>
+      <div id="ctl" hidden></div>
       <article class="panel" id="heard"></article><article class="panel" id="tray"></article>
     </section>
     <aside id="side">
@@ -277,7 +302,7 @@ function start(){
       <article class="panel"><div class="ph"><h2>Next on stage</h2></div><div id="stagePrev" class="dim small"></div></article>
       <article class="panel"><div class="ph"><h2>Sunday Link</h2></div><p class="dim small" id="linkN" style="margin:0 0 10px"></p><div class="stack" style="gap:8px"><button data-a="qr">${ico('qr_code_2',20)}Show scan code</button><button data-a="link">${ico('content_copy',20)}Copy code</button></div></article>
     </aside></div>`;
-    drawVers();drawOrder();drawPane();drawHeard();drawTray();drawTiles();send();count();tick();
+    drawVers();drawOrder();drawPane();drawHeard();drawCtl();drawTray();drawTiles();send();count();tick();
     $('#two').onchange=e=>{set().two=e.target.checked;$('#second').hidden=!set().two;save();send()};
     $('#second').onchange=e=>useVer('second',e.target.value);$('#more').onchange=e=>e.target.value&&useVer('version',e.target.value);$('#whole').onchange=e=>{set().whole=e.target.checked;save();send();drawTray()};
   }
@@ -288,14 +313,18 @@ function start(){
     $('#order ol').innerHTML=I.map((p,i)=>`<li class="${i===c?'cur':i<c?'done':''}"><button data-item="${p.id}"><span>${esc(p.title)}</span><span class="mono" ${i===c?'id="itemT"':''}>${i<c?'Done':i===c+1&&c>=0?'Next':+p.min+' min'}</span><span class="who">${esc(p.who)}</span></button></li>`).join('')||'<li class="dim">Add items in the Planner.</li>'}
   function drawHeard(){
     const h=$('#heard');if(!h)return;const typed=$('#find')?.value||'',had=document.activeElement?.id==='find',x=pend?.sure&&pend.hits[0];
-    h.innerHTML=`<div class="hd"><div class="grow"><span class="lab">${ico('mic',18)}Words heard</span><div id="words">${esc(heard||(want?'Waiting for the preacher…':'Press Listen to follow the preacher, or type below.'))}</div></div>${x?`<div id="hit"><b>${esc(x.label)}</b><span class="mono">${Math.round(x.score*100)}% match</span></div><button data-a="dismiss">Dismiss<kbd>Esc</kbd></button>`:also?`<button data-a="also">Also heard: ${esc(also.label)}</button>`:''}</div>
-      <form class="row" id="findF" style="margin-top:12px"><input id="find" placeholder="John 3:16, a quote, or a few words" aria-label="Find a verse" autocomplete="off"><button>${ico('search',20)}Find<kbd>/</kbd></button></form>
+    h.innerHTML=`<div class="hd"><div class="grow"><span class="lab">${ico('mic',18)}Words heard</span><div id="words">${esc(heard||(want?'Waiting for the preacher…':'Press Listen to follow the preacher, or type below.'))}</div></div>${x?`<div id="hit"><b>${esc(x.label)}</b><span class="mono">${Math.round(x.score*100)}% match</span></div><button data-a="dismiss">Dismiss<kbd>Esc</kbd></button>`:also?`<button data-a="also">Also heard: ${esc(also.label)}</button>`:tune&&songOf(tune.id)?`<div id="hit"><b>${esc(songOf(tune.id).title)}</b><span class="mono">${esc(songSlides(songOf(tune.id))[tune.n]?.name||'')}</span></div>${live?.type==='song'||prev?.id!==tune.id?'<button data-a="tune">Show this song</button>':''}<button data-a="dismiss">Dismiss<kbd>Esc</kbd></button>`:''}</div>
+      <form class="row" id="findF" style="margin-top:12px"><input id="find" placeholder="John 3:16, a quote, or a song title" aria-label="Find a verse or song" autocomplete="off"><button>${ico('search',20)}Find<kbd>/</kbd></button></form>
+      ${songHits?.length?`<div class="row wrap" style="margin-top:12px"><span class="dim small">Songs</span>${songHits.map(x=>`<button data-sp="${x.id}">${ico('music_note',18)}${esc(x.title)}</button>`).join('')}</div>`:''}
       ${pend&&!pend.sure?`<div id="opts"><div class="row"><span class="grow">Not sure which verse. Pick one or search.</span><button class="bare" data-a="dismiss">Dismiss<kbd>Esc</kbd></button></div>${pend.hits.map((x,n)=>`<button data-opt="${n}"><kbd>${n+1}</kbd><b>${esc(x.label)}</b><span>${esc(SC.text(SC.fromIndex(x.i),x.ver))}</span><span class="mono">${Math.round(x.score*100)}%</span></button>`).join('')}</div>`:''}`;
     $('#find').value=typed;if(had)$('#find').focus();
-    $('#findF').onsubmit=e=>{e.preventDefault();const v=$('#find').value.trim();if(!v)return;$('#find').blur();pend=null;detect(v,true)};
+    $('#findF').onsubmit=e=>{e.preventDefault();const v=$('#find').value.trim();if(!v)return;$('#find').blur();pend=null;tune=null;songHits=null;
+      if(!SC.parse(v).length){const L=Follow.lookup(v,D().songs);if(L.length){const t=Follow.norm(L[0].title).join(' '),q=Follow.norm(v).join(' ');if(t.startsWith(q)&&(L.length===1||t===q)){pickSong(L[0].id);drawHeard();return}songHits=L.slice(0,5);const k=SC.search(v,3);if(ready&&k.length&&k[0].score>=.4)detect(v,true);else drawHeard();return}}
+      detect(v,true)};
   }
+  function pickSong(id){songSel=id;songQ='';tab='song';hold=Date.now()+30000;pend=null;preview({type:'song',id,n:0,lower});drawDock();drawHeard()}
   const TABS={bible:['menu_book','Bible'],song:['lyrics','Lyrics'],media:['perm_media','Media'],ann:['campaign','Announcements'],count:['timer','Countdown']};
-  let lower=false;
+  let lower=false,songId='';
   function drawDock(){$('#dock').innerHTML=Object.entries(TABS).map(([k,[i,v]])=>`<button data-t="${k}" class="${view==='live'&&tab===k?'on':''}">${ico(i)}${v}</button>`).join('')+`<button data-a="black" class="blk ${black?'on':''}">${ico('contrast')}Black screen<kbd>B</kbd></button>`;drawTiles()}
   const trayHead=(h,sub)=>`<div class="ph"><div class="row wrap" style="gap:4px 12px"><h2>${h}</h2><span class="dim small">${sub}</span></div><div class="row"><button data-a="back" class="sq" aria-label="Previous slide">${ico('arrow_back')}</button><button data-a="next" class="sq" aria-label="Next slide">${ico('arrow_forward')}</button></div></div>`;
   // NIV belongs to its publisher, so the church adds the verses it uses. The publisher allows up to 500 without asking.
@@ -320,9 +349,11 @@ function start(){
       <div class="row" style="margin-bottom:8px"><select id="bb" aria-label="Book">${SC.NAMES.map((x,i)=>`<option value="${i}" ${i===bible.b?'selected':''}>${x}</option>`).join('')}</select><select id="bc" aria-label="Chapter" style="max-width:120px">${SC.COUNTS[bible.b].map((_,i)=>`<option ${i+1===bible.c?'selected':''}>${i+1}</option>`).join('')}</select></div><div class="verses">${Array.from({length:n},(_,i)=>`<button data-verse="${s+i}" class="${prev?.type==='verse'&&prev.i===s+i?'on':''}"><b>${i+1}</b>${tx(s+i)}</button>`).join('')}</div>`;
       if($('#nf'))$('#nf').onsubmit=e=>{e.preventDefault();saveNiv(V,R,$('#nt').value)};if($('#ne'))$('#ne').onclick=()=>{nivEdit=a;drawTray();$('#nt').focus()};
       $('#bb').onchange=e=>{bible={b:+e.target.value,c:1,v:1};drawTray()};$('#bc').onchange=e=>{bible={...bible,c:+e.target.value,v:1};drawTray()}}
-    if(tab==='song'){const s=D().songs.find(x=>x.id===songSel);
-      t.innerHTML=trayHead('Lyrics',s?esc([s.by,s.key&&'Key '+s.key].filter(Boolean).join(', ')):'')+`<select id="ss" aria-label="Song">${D().songs.map(x=>`<option value="${x.id}" ${x.id===songSel?'selected':''}>${esc(x.title)}</option>`).join('')}</select><div class="thumbs" style="margin-top:12px">${s?songSlides(s).map((p,n)=>`<button class="thumb ${prev?.type==='song'&&prev.id===s.id&&prev.n===n?'sel':''}" data-song="${n}"><div class="slide"><div class="in"><div class="t" style="font-size:${songFit(p.text)}cqw">${esc(p.text)}</div></div></div><span class="n">${esc(p.name)}</span></button>`).join(''):''}</div>`;
-      $('#ss').onchange=e=>{songSel=e.target.value;drawTray()}}
+    if(tab==='song'){const typing=document.activeElement?.id==='sg',s=D().songs.find(x=>x.id===songSel);
+      t.innerHTML=trayHead('Lyrics',s?esc([s.by,s.key&&'Key '+s.key].filter(Boolean).join(', ')):'')+`<input id="sg" type="search" value="${esc(songQ)}" placeholder="Type a song title, artist or line" aria-label="Find a song" autocomplete="off"><div id="sgl" class="row wrap" style="margin-top:8px"></div><h3 style="margin-top:12px">${esc(s?.title||'')}</h3><div class="thumbs" style="margin-top:12px">${s?songSlides(s).map((p,n)=>`<button class="thumb ${live?.type==='song'&&live.id===s.id&&live.n===n?'livet':prev?.type==='song'&&prev.id===s.id&&prev.n===n?'sel':''}" data-song="${n}"><div class="slide"><div class="in"><div class="t" style="font-size:${songFit(p.text)}cqw">${esc(p.text)}</div></div></div><span class="n">${esc(p.name)}</span></button>`).join(''):''}</div>`;
+      const g=$('#sg'),sl=()=>{const L=songQ.trim()?Follow.lookup(songQ,D().songs).slice(0,8):D().songs.slice(0,8);$('#sgl').innerHTML=L.map(x=>`<button data-sp="${x.id}" class="${x.id===songSel?'on':''}">${esc(x.title)}</button>`).join('')||'<span class="dim small">Not in your library yet. Add it in Songs at the top.</span>';return L};sl();
+      g.oninput=()=>{songQ=g.value;sl()};g.onkeydown=e=>{if(e.key==='Enter'){const L=sl();if(L[0]){g.blur();pickSong(L[0].id)}}};if(typing){g.focus();g.setSelectionRange(songQ.length,songQ.length)}
+      const lv=t.querySelector('.livet');if(lv&&!typing&&songId!==live.id+live.n){songId=live.id+live.n;setTimeout(()=>{const a=lv.getBoundingClientRect(),b=t.getBoundingClientRect();if(a.top<b.top||a.bottom>b.bottom)t.scrollTop+=a.top-b.top-12},0)}}
     if(tab==='media'){t.innerHTML='<div class="ph"><h2>Media</h2></div>'+(D().media.length?mediaGrid():'<p class="dim">No pictures or videos yet. Add them in Media at the top.</p>');fillMedia(t)}
     if(tab==='ann'){t.innerHTML=`<div class="ph"><h2>Announcements</h2></div><div class="thumbs">${D().anns.map(a=>`<button class="thumb ${prev?.type==='ann'&&prev.id===a.id?'sel':''}" data-ann="${a.id}"><div class="slide"><div class="in"><div class="title">${esc(a.title)}</div><div class="body">${esc(a.body)}</div></div></div><span class="n">${esc(a.title)}</span></button>`).join('')}</div><form id="af" class="row wrap" style="margin-top:14px"><input id="at" placeholder="Title" aria-label="Title" style="flex:1 1 160px"><input id="ab" placeholder="Second line" aria-label="Second line" style="flex:2 1 200px"><button>${ico('add',20)}Add slide</button></form><form id="tf" class="stack" style="margin-top:20px;gap:8px"><h3>Testimony slide</h3><textarea id="tt" rows="3" aria-label="Testimony" placeholder="Paste a testimony that the member agreed to share"></textarea><div class="row wrap"><input id="tn" placeholder="First name, or leave empty" aria-label="First name" style="flex:1 1 180px"><button>${ico('add',20)}Add testimony</button></div></form>`;
       const put=a=>{D().anns.push(a);save();preview({type:'ann',id:a.id,lower})};
@@ -378,10 +409,10 @@ function start(){
   const close=()=>{full?.remove();full=null;if(document.fullscreenElement)document.exitFullscreen()};
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&full)close()});
 
-  const ACT={take,remote,rehearse:()=>setRehearse(!rehearse),qr:()=>{if(!D().log.some(l=>l.type==='verse'))return toast('Send a scripture live first.');if(!memberLink()){toast('Add the address of your Personal app in Settings first.');return}preview({type:'qr'});toast('The scan code is in Preview. Press Space to show it.')},next:()=>move(1),back:()=>move(-1),accept:()=>accept(0),dismiss,out:()=>openWin('output'),stage:()=>openWin('stage'),
+  const ACT={follow:toggleFollow,tune:()=>{if(tune){const t=tune;tune=null;tab='song';preview({type:'song',id:t.id,n:t.n});drawDock();drawHeard()}},take,remote,rehearse:()=>setRehearse(!rehearse),qr:()=>{if(!D().log.some(l=>l.type==='verse'))return toast('Send a scripture live first.');if(!memberLink()){toast('Add the address of your Personal app in Settings first.');return}preview({type:'qr'});toast('The scan code is in Preview. Press Space to show it.')},next:()=>move(1),back:()=>move(-1),accept:()=>accept(0),dismiss,out:()=>openWin('output'),stage:()=>openWin('stage'),
     timer:()=>{timer=timer.at?{at:0,min:timer.min,used:(timer.used||0)+(Date.now()-timer.at)/1000}:{...timer,at:Date.now()};tick();send()},plus5:()=>{timer={...timer,min:timer.min+5};tick();send()},treset:()=>{timer={at:0,min:+set().sermon,used:0};tick();send()},
     link:()=>D().log.some(l=>l.type==='verse')?copy(code(),'Copied. Members paste it in Notes on their phone.'):toast('Send a scripture live first.'),
-    logo:()=>go({type:'logo'}),black:()=>{black=!black;send();drawDock()},lower:()=>{lower=!lower;if(prev)prev={...prev,lower};send();drawDock()}};
+    logo:()=>go({type:'logo'}),black:()=>{black=!black;if(!black&&live?.type==='song')follow(live);send();drawDock()},lower:()=>{lower=!lower;if(prev)prev={...prev,lower};send();drawDock()}};
   $('#app').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(e.detail)b.blur();
     if(d.a&&ACT[d.a])return ACT[d.a]();
@@ -389,10 +420,11 @@ function start(){
     if(d.ver)return useVer('version',d.ver);
     if(d.pane){pane=d.pane;drawPane();return}
     if(d.a==='also'&&also)return choose(also.i,also.last);
+    if(d.sp)return pickSong(d.sp);
     if(d.item)return pickItem(d.item);
     if(d.opt)return accept(+d.opt);
     if(d.verse){hold=Date.now()+30000;pend=null;preview({type:'verse',i:+d.verse,lower});drawHeard();return}
-    if(d.song)return preview({type:'song',id:songSel,n:+d.song,lower});
+    if(d.song){hold=Date.now()+30000;return preview({type:'song',id:songSel,n:+d.song,lower})}
     if(d.ann)return preview({type:'ann',id:d.ann,lower});
     if(d.min)return preview({type:'count',min:+d.min,label:$('#cl').value});
     if(d.med&&view==='live')return preview({type:'media',id:d.med});
@@ -401,7 +433,7 @@ function start(){
   function key(k){
     if(k===' '||k==='Spacebar'){take();return 1}if(k==='ArrowRight'||k==='PageDown'){move(1);return 1}if(k==='ArrowLeft'||k==='PageUp'){move(-1);return 1}
     if(k==='Escape'){full?close():dismiss();return 1}if(/^[1-3]$/.test(k)&&pend&&!pend.sure){accept(k-1);return 1}
-    if(/^b$/i.test(k)){ACT.black();return 1}if(/^l$/i.test(k)){ACT.logo();return 1}if(k==='/'){$('#find')?.focus();return 1}
+    if(/^b$/i.test(k)){ACT.black();return 1}if(/^l$/i.test(k)){ACT.logo();return 1}if(/^f$/i.test(k)&&live?.type==='song'){toggleFollow();return 1}if(k==='/'){$('#find')?.focus();return 1}
   }
   addEventListener('keydown',e=>{if(view!=='live'||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;
     if(/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='checkbox'){if(e.key==='Escape')a.blur();return}
@@ -417,14 +449,15 @@ function start(){
   let chordView=false,q='';
   function vSongs(){
     const s=D().songs.find(x=>x.id===songSel)||D().songs[0];songSel=s?.id;
-    $('#main').innerHTML=`<div class="cols" style="min-height:100%"><aside class="panel"><div class="ph"><h2>Songs</h2><button id="newS">${ico('add',20)}New song</button></div><input id="sq" placeholder="Title, artist or a line" aria-label="Search songs" value="${esc(q)}"><div class="pick" id="sl"></div></aside>
+    $('#main').innerHTML=`<div class="cols" style="min-height:100%"><aside class="panel"><div class="ph"><h2>Songs</h2><button id="newS">${ico('add',20)}New song</button></div><label style="margin-bottom:12px">Add songs from files: Word, PowerPoint or text<input type="file" id="sfi" multiple accept=".txt,.docx,.pptx"></label><input id="sq" placeholder="Title, artist or a line" aria-label="Search songs" value="${esc(q)}"><div class="pick" id="sl"></div></aside>
     ${s?`<div class="stack"><section class="panel"><div class="row wrap"><label style="flex:2 1 200px">Title<input id="s-title" value="${esc(s.title)}"></label><label style="flex:1 1 150px">Artist<input id="s-by" value="${esc(s.by)}"></label><label style="flex:0 1 80px">Key<input id="s-key" value="${esc(s.key)}"></label></div>
     <div class="row wrap" style="margin-top:12px"><button id="cv" class="${chordView?'on':''}">${ico('music_note',20)}Chord view</button><button id="toL">${ico('cast',20)}Open in Live</button><button id="delS" class="bare">Delete</button><span class="grow"></span><button id="addP" class="go">${ico('playlist_add')}Add to service</button></div></section>
-    <section class="panel"><div class="ph"><h2>${chordView?'Chords':'Lyrics'}</h2><span class="dim small">[Verse 1] starts a part. [G] before a word is a chord.</span></div>${chordView?`<div class="chords">${esc(s.text).replace(/\[([A-G][#b]?[a-z0-9/#]*)\]/g,'<i>$1</i>')}</div>`:`<textarea id="s-text" rows="14" aria-label="Lyrics">${esc(s.text)}</textarea>`}</section>
+    <section class="panel"><div class="ph"><h2>${chordView?'Chords':'Lyrics'}</h2><span class="dim small">A blank line, or a line like Verse 1 or Chorus, starts a new part.</span></div>${chordView?`<div class="chords">${esc(s.text).replace(/\[([A-G][#b]?[a-z0-9/#]*)\]/g,'<i>$1</i>')}</div>`:`<textarea id="s-text" rows="14" aria-label="Lyrics">${esc(s.text)}</textarea>`}</section>
     <section class="panel"><div class="ph"><h2>Slides</h2><span class="mono" id="sn"></span></div><div class="thumbs" id="st"></div></section></div>`:'<section class="panel"><p class="dim">Add your first song.</p></section>'}</div>`;
     const list=()=>$('#sl').innerHTML=D().songs.filter(x=>(x.title+' '+x.by+' '+x.text).toLowerCase().includes(q.toLowerCase())).map(x=>`<button data-sid="${x.id}" class="${x.id===songSel?'on':''}"><span>${esc(x.title)}</span><span class="mono">${songSlides(x).length} slides</span><span class="dim">${esc([x.by,x.key&&'Key '+x.key].filter(Boolean).join(', '))}</span></button>`).join('')||'<p class="dim">No song matches.</p>';
     const th=()=>{const L=songSlides(s);$('#sn').textContent=L.length+' slides';$('#st').innerHTML=L.map(p=>`<div class="thumb"><div class="slide"><div class="in"><div class="t" style="font-size:${songFit(p.text)}cqw">${esc(p.text)}</div></div></div><span class="n">${esc(p.name)}</span></div>`).join('')};
     list();$('#sq').oninput=e=>{q=e.target.value;list()};$('#sl').onclick=e=>{const b=e.target.closest('[data-sid]');if(b){songSel=b.dataset.sid;vSongs()}};
+    $('#sfi').onchange=async e=>{let ok=0;const bad=[];for(const f of e.target.files){try{const x=await Follow.readSong(f);if(!x.text)throw 0;const n={id:uid(),title:x.title,by:'',key:'',text:x.text};D().songs.push(n);songSel=n.id;ok++}catch{bad.push(f.name)}}save();vSongs();toast((ok?ok+' song'+(ok>1?'s':'')+' added. ':'')+(bad.length?'Could not read '+bad.join(', ')+'. Save it as .docx, .pptx or .txt and try again.':'Check the parts and the title.'))};
     $('#newS').onclick=()=>{const n={id:uid(),title:'New song',by:'',key:'',text:'[Verse 1]\n'};D().songs.push(n);songSel=n.id;chordView=false;save();vSongs();$('#s-title').select()};
     if(!s)return;th();
     for(const f of['title','by','key','text']){const i=$('#s-'+f);if(i)i.oninput=()=>{s[f]=i.value;save();if(f==='text')th();else list()}}
@@ -484,6 +517,7 @@ function start(){
     <label>Listening accent<select id="c-lang">${Object.entries({'en-GH':'English, Ghana','en-NG':'English, Nigeria','en-GB':'English, UK','en-US':'English, US','en-ZA':'English, South Africa','en-KE':'English, Kenya'}).map(([k,v])=>`<option value="${k}" ${k===s.lang?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Change between slides<select id="c-fx">${['fade','cut','slide'].map(x=>`<option value="${x}" ${x===s.fx?'selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select></label>
     <div class="row"><label class="grow">Lines on each lyric slide<input id="c-lines" type="number" min="1" max="8" value="${+s.lines}"></label><label class="grow">Pastor's timer, minutes<input id="c-sermon" type="number" min="1" value="${+s.sermon}"></label></div>
+    <label class="check"><input type="checkbox" id="c-follow" ${s.follow!==false?'checked':''}>Follow the singing and change lyric slides by itself. Back and Next always work.</label>
     <label class="check"><input type="checkbox" id="c-voice" ${s.voice?'checked':''}>Move slides when the preacher says "next slide" or "next verse"</label>
     <label class="check"><input type="checkbox" id="c-green" ${s.green?'checked':''}>Green behind lower thirds, for OBS chroma key</label>
     <h3 style="margin-top:14px">Bible versions</h3><p class="dim" style="margin:0">KJV, BSB, WEB, ASV and YLT are included in full and free to use. For NIV, choose NIV on the Live screen and add the verses your pastor uses. If you have a publisher's permission for a full version, add it here as a text file with one verse on each line, like this: John 3:16 then a space and the verse.</p>
@@ -494,7 +528,7 @@ function start(){
     if($('#c-hub'))$('#c-hub').onclick=Rubix.leave;
     $('#c-theme').onchange=e=>{s.theme=e.target.value;save();UI.theme(s.theme);draw()};
     $('#c-link').onchange=e=>{let v=e.target.value.trim();if(v&&!/^https?:\/\//.test(v))v='https://'+v;s.link=v.split('#')[0];e.target.value=s.link;save()};
-    for(const k of['voice','green'])$('#c-'+k).onchange=e=>{s[k]=e.target.checked;save()};
+    for(const k of['follow','voice','green'])$('#c-'+k).onchange=e=>{s[k]=e.target.checked;save()};
     $('#vf').onchange=async e=>{const n=$('#vn').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!n||Rubix.BIBLES[n]){toast(n?n+' is already included.':'Type a short name first, then choose the file.');e.target.value='';return}
       const arr=[];let c=0;for(const l of(await e.target.files[0].text()).split(/\r?\n/)){const m=l.match(/^\W*(.+?\d+\s*:\s*\d+)[\s,;:|"-]+(.+?)"?\s*$/);const r=m&&SC.parse(m[1])[0];if(r){arr[r.start]=m[2];c++}}
       if(!c)return toast('No verses found. Each line must start with a reference like John 3:16.');

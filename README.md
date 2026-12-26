@@ -14,13 +14,18 @@ On a phone, open https://abraham12299.github.io/RUBIX-CHURCH-APP/personal/ in Ch
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-10'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-11'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
-Space sends live. Left and right arrows move. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
+Space sends live. Left and right arrows move. F pauses or resumes following the singing. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
 
 ## Projector
 Connect the projector as an extended display, press "Projector", drag the window to it and click it once.
+
+## Songs
+Add each song once in Songs: paste the words, or choose Word (.docx), PowerPoint (.pptx) or text files. A blank line, or a line like Verse 1 or Chorus, starts a new part. Only add lyrics your church has the right to show.
+
+Press Listen. When the app recognises a song it puts it in Preview, and nothing shows until you press Send live. After that the slides follow the singing. Back and Next always work, and the app carries on from where you moved. It hears best with sound from the lead singer's microphone going into the laptop.
 
 ## Bibles
 KJV, BSB, WEB (British Edition), ASV and YLT are included in full and free to use. World English Bible is a trademark of eBible.org.
@@ -49,6 +54,8 @@ Media Team, in Chrome on the laptop
 - [ ] Phone remote: scan the code, then press Next, Back and Black screen
 - [ ] Rehearse: send slides and check that the projector does not change
 - [ ] Show scan code, press Space, scan it with a phone
+- [ ] Add one song, sing it, send it live and watch the slides follow. Press Back and Next while singing
+- [ ] Type a song title in the search box
 - [ ] Announcements: paste a testimony and show it
 
 Personal, on an iPhone and an Android phone
