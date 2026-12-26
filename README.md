@@ -14,7 +14,7 @@ Choose an app first, then use "Add to Home Screen" on the phone, or "Install" in
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-7'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-8'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
