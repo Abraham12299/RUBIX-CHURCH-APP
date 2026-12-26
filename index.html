@@ -5,7 +5,7 @@
 <title>RUBIX CHURCH APP</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Choose the Media Team app for the church computer, or the Personal app for your phone.">
-<script>if(/RUBIX\d\./.test(location.hash))location.replace('personal/'+location.hash);else try{const c=localStorage.getItem('rubix-choice');if(/^(media|personal)$/.test(c)&&location.hash!=='#choose')location.replace(c+'/')}catch{}</script>
+<script>if(/RUBIX\d\.|^#LIVE\./.test(location.hash))location.replace('personal/'+location.hash);else try{const c=localStorage.getItem('rubix-choice');if(/^(media|personal)$/.test(c)&&location.hash!=='#choose')location.replace(c+'/')}catch{}</script>
 <link rel="icon" href="personal/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts.css">
 <style>

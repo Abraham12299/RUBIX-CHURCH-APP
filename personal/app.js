@@ -11,7 +11,7 @@ const DEF={
   gifts:[{id:'g1',...S1,date:day(-1),amt:200,cat:'Tithe'},{id:'g2',...S1,date:day(-2),amt:50,cat:'Offering'},{id:'g3',...S1,date:day(-9),amt:50,cat:'Offering'},{id:'g4',...S1,date:day(-16),amt:100,cat:'Building Fund'}],
   cats:['Tithe','Offering','Seed','Building Fund'],goal:{name:'Building Fund',amt:1000},
   prayers:[{id:'r1',...S1,t:'Good health for my family',date:day(-4),ans:''},{id:'r2',...S1,t:'Wisdom at work',date:day(-20),ans:day(-3)}],
-  audio:[],read:{n:0,days:[]}
+  audio:[],live:{code:'',left:0},read:{n:0,days:[]}
 };
 const store=Rubix.open('rubix-personal-v1',DEF,()=>{if(!open_)draw()}),D=()=>store.data,save=()=>store.save(),set=()=>D().set;
 let unlocked=false,away=0,view='home',sub=null,open_=null,ready=false,filter='Pages',q='',trip={min:15,pick:0},play=null,watch=null,rec=null;
@@ -43,6 +43,33 @@ const votd=()=>{const n=new Date(),k=Math.floor(new Date(n.getFullYear(),n.getMo
 const lastSermon=()=>D().notes.filter(n=>n.messages?.length).sort((a,b)=>b.date.localeCompare(a.date))[0];
 const planRef=()=>{let k=D().read.n%89,b=39;while(k>=SC.COUNTS[b].length){k-=SC.COUNTS[b].length;b++}return{b,c:k+1,name:SC.NAMES[b]+' '+(k+1)}};
 const streak=()=>{let n=0,i=D().read.days.includes(today())?0:-1;while(D().read.days.includes(day(i))){n++;i--}return n};
+/* ---------- the church screen ---------- */
+let cast=null,castS='',castM=null,castUp=false,castLock=null;
+const castLive=()=>castS==='live'||castS==='lost';
+function castStart(){if(cast||hosted||!Live.ok(D().live.code))return;cast=Live.watch(D().live.code,{slide:m=>{castM=m;castDraw();castCard()},state:s=>{const was=castLive();castS=s;if(!castLive())castM=null;castDraw();castCard();if(was&&s==='off'&&!castUp)toast('The church screen has ended.')}})}
+function castLeave(){cast?.stop();cast=null;castS='';castM=null;D().live.left=Date.now();save();castClose();castCard();toast('You have left the church screen. Join again from Home.')}
+function castJoin(code){code=Live.clean(code);if(!Live.ok(code))return false;if(cast&&code!==D().live.code){cast.stop();cast=null;castS=''}D().live={code,left:0};save();castStart();castOpen();return true}
+function castCard(){const e=$('#cast');if(!e)return;const m=castM,again=!cast&&Live.ok(D().live.code)&&D().live.left;
+  e.hidden=!(castLive()||again);if(e.hidden){e.innerHTML='';return}
+  e.innerHTML=castLive()?`<div class="row"><span class="livetag">Live in church</span><span class="dim sm grow">${castS==='lost'?'Reconnecting…':esc(m?.topic||'')}</span></div><p class="castnow">${esc(!m?'Joining…':({black:'The screen is blank',logo:m.church,video:'A video is playing',image:'A picture is showing'})[m.type]||m.label||m.text?.split('\n')[0]||'')}</p><div class="row"><button class="go grow" id="cOpen">Open the screen</button><button id="cLeave">Leave</button></div>`
+    :`<div class="row"><span class="grow">You left the church screen.</span><button id="cAgain">Join again</button></div>`;
+  if($('#cOpen')){$('#cOpen').onclick=castOpen;$('#cLeave').onclick=castLeave}if($('#cAgain'))$('#cAgain').onclick=()=>castJoin(D().live.code)}
+function castOpen(){castUp=true;if(!$('#castV')){const d=document.createElement('div');d.id='castV';d.setAttribute('role','dialog');d.setAttribute('aria-label','Church screen');d.innerHTML='<header><span class="livetag" id="cTag"></span><span class="grow"></span><button id="cX">Back to my app</button></header><main id="cMain" aria-live="polite"></main><footer><button id="cSave">Save verse to my notebook</button><button id="cOff">Leave</button></footer>';document.body.append(d);$('#cX').onclick=castClose;$('#cOff').onclick=castLeave;
+    $('#cSave').onclick=()=>{const m=castM;if(m?.type!=='verse')return;const r=SC.parse(m.label);if(r.length){addRefs(r.map(x=>x.label),today(),String(m.topic||'Sunday service').slice(0,120));toast(m.label+' is in your notebook.')}}}
+  navigator.wakeLock?.request('screen').then(w=>castUp?castLock=w:w.release()).catch(()=>{});castDraw();cast?.now()}
+function castClose(){castUp=false;$('#castV')?.remove();castLock?.release?.();castLock=null;if(view==='home'&&!sub)castCard()}
+function castDraw(){const e=$('#cMain');if(!e)return;const m=castM,big=t=>Math.max(23,Math.min(42,560/Math.sqrt(Math.max(30,t.length))))*(set().large?1.15:1),T=(t,l)=>`<p class="ct" style="font-size:${big(t).toFixed(0)}px">${esc(t)}</p>${l?`<p class="cl">${esc(l)}</p>`:''}`;
+  $('#cTag').textContent=castS==='live'?'Live in church':castS==='lost'?'Reconnecting…':castS==='connecting'?'Joining…':'Not live';$('#cTag').classList.toggle('offtag',castS!=='live');$('#cSave').hidden=m?.type!=='verse';
+  let h;if(!m)h=`<p class="cl">${castS==='off'?'The church screen is not on right now. It will show on your Home when the service starts.':castS==='full'?'Too many phones are watching right now. Please look at the big screen.':castS==='live'?'Waiting for the next words…':'Joining the church screen…'}</p>`;
+  else if(m.type==='verse')h=m.cols.map(c=>T(String(c.text),m.label+' '+c.ver)).join('');
+  else if(m.type==='song'){const t=String(m.text),w=Math.max(...t.split('\n').map(x=>x.length),8);h=`<p class="ct" style="font-size:${Math.max(20,Math.min(40,(Math.min(innerWidth,900)-40)/(w*.54))).toFixed(0)}px;line-height:1.5">${esc(t)}</p><p class="cl">${esc(m.label)}</p>`}
+  else if(m.type==='ann')h=`<p class="ct" style="font-size:34px;font-weight:700">${esc(m.label)}</p>`+(m.text?T(String(m.text)):'');
+  else if(m.type==='count')h=`<p class="cl">${esc(m.label)}</p><p class="ct" id="cClock" style="font-size:72px;font-weight:700"></p>`;
+  else if(m.type==='image')h=m.src?`<img src="${m.src}" alt="Picture from the church screen">`:'<p class="cl">Loading the picture…</p>';
+  else h=m.type==='logo'?`<p class="ct" style="font-size:36px;font-weight:700">${esc(m.church)}</p>`:`<p class="cl">${m.type==='video'?'A video is playing on the big screen.':'The screen is blank.'}</p>`;
+  if(e._h!==h){e._h=h;e.innerHTML=h;e.scrollTop=0}castTick()}
+const castTick=()=>{const c=$('#cClock');if(c&&castM?.to){const s=Math.max(0,Math.round((castM.to-Date.now())/1000));c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}};setInterval(castTick,500);
+
 function vHome(){
   let later=false;try{later=!!localStorage.getItem('rubix-install-later')}catch{}const inst=Rubix.install.can()&&!later;
   const h=new Date().getHours(),s=lastSermon(),wd=new Date().getDay(),mi=wd>=1&&wd<=5?wd-1:-1,v=votd(),p=planRef(),done=D().read.days.includes(today());
@@ -50,6 +77,7 @@ function vHome(){
   const give=((set().remind==='sunday'&&wd===0)||(set().remind==='payday'&&new Date().getDate()===+set().payday))&&!D().gifts.some(g=>g.date===today());
   const sample=[...D().notes,...D().gifts,...D().prayers].some(x=>x.sample);
   $('#app').innerHTML=`<div class="row" style="align-items:flex-start"><div class="grow"><p class="dim" style="margin:0 0 2px">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</p><h1>${tw('Good '+(h<12?'morning':h<17?'afternoon':'evening'))}${set().name?', '+esc(set().name):''}</h1></div><button class="sq small" id="mode" aria-label="Change between dark and light">${ico(UI.isDark()?'light_mode':'dark_mode',24)}</button></div>
+  <section class="card" id="cast" hidden></section>
   <section id="votd"><div class="row"><h3 class="grow">Verse of the day</h3><button id="share">${ico('share',20)}Share</button></div><p>${esc(vtext(v))}</p><span class="ref">${v.label} ${set().ver}</span></section>
   ${inst?`<section class="card" id="inst"><h3>Put this app on your phone</h3><p class="dim">It opens like any other app and works without internet. Do this before you start writing.</p>${Rubix.install.html()}<button class="text" id="inNo">Not now</button></section>`:''}
   ${s?`<section class="card soft"><h3>From Sunday's sermon</h3><p>${esc(mi>=0?s.messages[mi]||s.summary:s.summary)}</p><p class="dim sm">${esc(s.topic)}${mi>=0?', day '+(mi+1)+' of 5':''}</p></section>`:''}
@@ -58,6 +86,7 @@ function vHome(){
   ${give?`<button id="gv"><span class="grow"><b>Record your giving</b></span>${ico('chevron_right',26)}</button>`:''}</div>
   ${due.length?`<h2>To do</h2><div class="list">${due.map(t=>`<label class="check"><input type="checkbox" data-n="${t.n.id}" data-i="${t.i}"><span>${esc(t.t)}<br><span class="dim sm">${t.due?(t.due<today()?'Was due ':'Due ')+nice(t.due):esc(t.n.topic)}</span></span></label>`).join('')}</div>`:''}
   ${sample?'<div class="card soft"><p>The notes, prayers and giving here are samples to show you around.</p><button id="clr" style="margin-top:8px">Clear samples</button></div>':''}`;
+  castCard();
   if(inst){Rubix.install.bind(draw);$('#inNo').onclick=()=>{try{localStorage.setItem('rubix-install-later','1')}catch{}draw()}}
   $('#mode').onclick=()=>{set().theme=UI.isDark()?'light':'dark';save();draw()};
   $('#jr').onclick=()=>go('journey');$('#rd').onclick=()=>go('home','read');$('#share').onclick=()=>shareVerse(v);if(give)$('#gv').onclick=()=>go('giving','gift');
@@ -180,10 +209,13 @@ function vNotes(){
 function bring(txt){
   const o=SC.decodeService(txt);if(!o)return false;
   const refs=SC.parse(o.s.slice(0,80).join(', ')).map(r=>r.label),date=/^\d{4}-\d\d-\d\d$/.test(o.d)?o.d:today(),topic=String(o.t||'Sunday service').slice(0,120);
+  const n=addRefs(refs,date,topic);edit(n);toast(refs.length+' scripture'+(refs.length===1?'':'s')+' added to your notebook.');return true;
+}
+function addRefs(refs,date,topic){
   let n=D().notes.find(x=>x.kind==='sermon'&&x.date===date&&x.topic===topic&&!x.sample);
   if(n){const have=SC.parse(n.scr).map(r=>r.label);n.scr=[...new Set([...have,...refs])].join(', ')}
   else{n={id:uid(),kind:'sermon',date,topic,scr:refs.join(', '),music:'',body:'',proph:'',test:'',todo:[]};D().notes.unshift(n)}
-  save();edit(n);toast(refs.length+' scripture'+(refs.length===1?'':'s')+' added to your notebook.');return true;
+  save();return n;
 }
 
 let story_=null;
@@ -325,10 +357,13 @@ function vProfile(){
   <section class="card"><h2>About you</h2><label>Your name<input id="p-name" value="${esc(s.name)}"></label><label>Your church<input id="p-church" value="${esc(s.church)}"></label></section>
   <section class="card"><h2>Bible and giving</h2><label>Bible version<select id="p-ver">${opt([['KJV','King James Version'],['BSB','Berean Standard Bible, modern'],['WEB','World English Bible, easy to read'],['ASV','American Standard Version, 1901'],['YLT','Young\'s Literal Translation']],s.ver)}</select></label><label>Money<select id="p-cur">${opt(['GH₵','₦','KSh','R','£','€','$','Ft'].map(x=>[x,x]),s.cur)}</select></label>
   <label>Giving reminder on Home<select id="p-remind">${opt([['sunday','Every Sunday'],['payday','On payday'],['off','Off']],s.remind)}</select></label><label id="pdl" ${s.remind==='payday'?'':'hidden'}>Payday, day of the month<input type="number" id="p-payday" min="1" max="31" value="${+s.payday}"></label></section>
+  ${hosted?'':`<section class="card"><h2>Church screen</h2><p class="dim">See the words from the big screen on your phone during the service. Scan the code in church, or type it here. You only do this once.</p><form id="lcf" class="row"><input id="lc" value="${Live.ok(D().live.code)?Live.pretty(D().live.code):''}" placeholder="ABCD-EFGH" aria-label="Church code" autocomplete="off" autocapitalize="characters" maxlength="9"><button>Join</button></form>${D().live.code?'<button class="text" id="lcx" style="margin-top:8px;padding:0">Forget this church</button>':''}</section>`}
   <section class="card"><h2>Notebook lock</h2><p class="dim">Asks for a PIN before Notes, Giving and Profile open. It keeps people who pick up your phone out. It does not encrypt the files.</p>${s.pin?'<button id="px">Turn off lock</button>':'<form id="pn" class="row"><input id="p1" type="password" inputmode="numeric" autocomplete="off" minlength="4" maxlength="12" pattern="[0-9]{4,12}" required placeholder="4 or more numbers" aria-label="New PIN"><button>Set PIN</button></form>'}</section>
   <section class="card"><h2>Backup</h2><p class="dim">Your notes and giving are saved on this device. Keep a backup if you change phones. Photos and audio are not included. Anyone who opens the backup file can read it.</p><button id="bk">Download backup</button><label>Restore a backup<input type="file" id="rsf" accept=".json"></label></section>${Rubix.hub()?'<button class="wide" id="hub" style="margin-top:20px">Switch to the Media Team app</button>':''}`;
   Rubix.install.bind(draw);
   if($('#hub'))$('#hub').onclick=Rubix.leave;
+  if($('#lcf'))$('#lcf').onsubmit=e=>{e.preventDefault();if(!castJoin($('#lc').value))toast('The code has 8 letters and numbers, like ABCD-EFGH.')};
+  if($('#lcx'))$('#lcx').onclick=()=>{cast?.stop();cast=null;castS='';castM=null;D().live={code:'',left:0};save();vProfile();toast('Forgotten.')};
   $('#seg').onclick=e=>{const t=e.target.closest('button')?.dataset.th;if(t){s.theme=t;save();const y=scrollY;draw();scrollTo(0,y)}};
   for(const k of['name','church','ver','cur','remind','payday','large','hand','tw'])$('#p-'+k).onchange=e=>{s[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(k==='ver')Rubix.bible(s.ver).then(()=>toast('Your Bible is now '+s.ver+'.')).catch(()=>{s.ver='KJV';save();toast('That Bible did not load. Check your internet and try again.');draw()});if(k==='remind')$('#pdl').hidden=s.remind!=='payday';if(k==='large'||k==='hand'||k==='tw'){const y=scrollY;draw();scrollTo(0,y)}};
   if($('#px'))$('#px').onclick=()=>{s.pin=null;save();vProfile();toast('Lock is off.')};
@@ -337,6 +372,6 @@ function vProfile(){
   $('#rsf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(o.rubix!==1||!Array.isArray(o.data.notes)||!Array.isArray(o.data.gifts))throw 0;{const pin=set().pin;store.data=Object.assign(structuredClone(DEF),o.data);set().pin=pin}save();draw();toast('Backup restored.')}catch{toast('This is not a RUBIX backup file.')}};
 }
 draw();addEventListener('rubix-install',()=>{if(!sub&&(view==='home'))draw()});
-const fromScan=()=>{if(/RUBIX\d\./.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname);bring(h)}};fromScan();addEventListener('hashchange',fromScan);
+const fromScan=()=>{const L=location.hash.match(/^#LIVE\.([A-Z0-9-]+)$/i);if(L){history.replaceState(null,'',location.pathname);go('home');castJoin(L[1]);return}if(/RUBIX\d\./.test(location.hash)){const h=location.hash;history.replaceState(null,'',location.pathname);bring(h)}};fromScan();addEventListener('hashchange',fromScan);if(Date.now()-D().live.left>6*36e5)castStart();
 Promise.all([Rubix.bible('KJV'),Rubix.bible('BSB'),Rubix.bible(set().ver).catch(()=>{})]).then(()=>{ready=true;if(!open_&&sub!=='gift'&&sub!=='record'&&view!=='profile')draw()}).catch(()=>toast('The Bible did not load. Check your internet and open the app again.'));
 }

@@ -30,7 +30,7 @@ Praising my Saviour all the day long;
 This is my story, this is my song,
 Praising my Saviour all the day long.`;
 const DEF={
-  set:{church:'RUBIX CHURCH',link:'',version:'KJV',second:'BSB',two:false,fx:'fade',theme:'dark',follow:true,lang:'en-GH',voice:false,green:false,lines:4,sermon:40,bg:''},
+  set:{church:'RUBIX CHURCH',link:'',liveCode:'',version:'KJV',second:'BSB',two:false,fx:'fade',theme:'dark',follow:true,lang:'en-GH',voice:false,green:false,lines:4,sermon:40,bg:''},
   songs:[{id:'s1',title:'Amazing Grace',by:'John Newton',key:'G',text:HYMN1},{id:'s2',title:'Blessed Assurance',by:'Fanny Crosby',key:'D',text:HYMN2}],
   anns:[{id:'a1',title:'Welcome to church',body:'We are glad you are here'},{id:'a2',title:'Offering',body:'God loves a cheerful giver\n2 Corinthians 9:7'},{id:'a3',title:'Walking by Faith',body:'Sunday sermon'}],
   media:[],versions:[],
@@ -57,7 +57,7 @@ async function paint(el,s,fx){
   if(s.kind==='song')h=`<div class="t" style="font-size:${s.lower?2.6:songFit(s.text)}cqw">${esc(s.text)}</div>`;
   if(s.kind==='ann')h=`<div class="title" style="${s.lower?'font-size:4cqw':''}">${esc(s.title)}</div><div class="body" style="font-size:${s.lower?2.4:Math.min(3.6,46/Math.sqrt(Math.max(1,s.body.length)))}cqw">${esc(s.body)}</div>`;
   if(s.kind==='count')h=`<div class="body">${esc(s.label)}</div><div class="big" data-to="${+s.to}">${mmss(Math.max(0,(s.to-Date.now())/1000))}</div>`;
-  if(s.kind==='qr')h=`<div class="title" style="font-size:4.6cqw">Take today's word home</div><svg viewBox="0 0 ${+s.n+8} ${+s.n+8}" style="width:29cqw;height:29cqw;background:#fff" shape-rendering="crispEdges"><path d="${esc(s.path)}" fill="#000"/></svg><div class="f">${esc(s.label)}</div>`;
+  if(s.kind==='qr')h=`<div class="title" style="font-size:4.6cqw">${esc(s.title||"Take today's word home")}</div><svg viewBox="0 0 ${+s.n+8} ${+s.n+8}" style="width:29cqw;height:29cqw;background:#fff" shape-rendering="crispEdges"><path d="${esc(s.path)}" fill="#000"/></svg><div class="f">${esc(s.label)}</div>`;
   if(s.kind==='logo')h=`<div class="bar"></div><div class="mark">${esc(s.church)}</div>`;
   const bgId=s.kind==='media'?s.id:s.lower?'':s.bg, bgV=s.kind==='media'?s.video:s.bgv;
   const url=bgId?await files.url(bgId).catch(()=>''):'';
@@ -135,6 +135,7 @@ function start(){
     if(src.type==='ann'){const a=D().anns.find(x=>x.id===src.id);return a?{kind:'ann',title:a.title,body:a.body,...bgOf(),...lo}:null}
     if(src.type==='count')return{kind:'count',to:src.to||Date.now()+src.min*60000,label:src.label||'Service starts in',...bgOf()};
     if(src.type==='media'){const m=D().media.find(x=>x.id===src.id);return m?{kind:'media',id:m.id,video:m.video,sound:src.sound}:null}
+    if(src.type==='join'&&set().liveCode)return{kind:'qr',title:'See the screen on your phone',...qr(memberLink()+'#LIVE.'+set().liveCode),label:'Scan with your camera. Code: '+Live.pretty(set().liveCode)};
     if(src.type==='qr'){const q=qr(memberLink()+'#'+code()),n=D().log.filter(l=>l.type==='verse').length;return{kind:'qr',...q,label:[D().plan.topic,n+' scripture'+(n===1?'':'s')+' from today'].filter(Boolean).join(', ')}}
     if(src.type==='logo')return{kind:'logo',church:set().church};
   }
@@ -149,6 +150,7 @@ function start(){
     const out=black?{kind:'black'}:slide(live)?{...slide(live),sound:true}:{kind:'black'};
     const n=step(live,1), msg={type:'state',live:out,fx:set().fx==='cut'?'':set().fx,now:plain(slide(live)),next:plain(slide(n)),timer};
     if(!rehearse){chan?.postMessage(msg);lastMsg=msg}
+    if(!rehearse)shareOut(out);
     tellRemote(msg);
     if(view==='live'){paintLive(out,msg)}
     if(full&&!rehearse)paint(full.firstChild,out,msg.fx);
@@ -161,7 +163,7 @@ function start(){
     $('#stagePrev').innerHTML=`<p style="margin:0">${esc(msg.next?msg.next.slice(0,130):'Nothing after this')}</p>`;
     $('#takeBtn').disabled=!prev;
   }
-  const name=s=>!s?'Empty':s.type==='verse'?part(s).label:s.type==='song'?(D().songs.find(x=>x.id===s.id)?.title||''):s.type==='ann'?(D().anns.find(x=>x.id===s.id)?.title||''):s.type==='count'?'Countdown':s.type==='logo'?'Logo':s.type==='qr'?'Scan code':'Media';
+  const name=s=>!s?'Empty':s.type==='verse'?part(s).label:s.type==='song'?(D().songs.find(x=>x.id===s.id)?.title||''):s.type==='ann'?(D().anns.find(x=>x.id===s.id)?.title||''):s.type==='count'?'Countdown':s.type==='logo'?'Logo':s.type==='join'?'Phone code':s.type==='qr'?'Scan code':'Media';
   function preview(src){prev=src;if(src?.type==='verse'){const r=SC.fromIndex(src.i);bible={b:r.b,c:r.c,v:r.v}}if(src?.type==='song')songSel=src.id;send();drawTray()}
   /* following the singing */
   let fol=null,folId=null,folKey='',paused=false,sung=[],heardNow=[],tune=null,noTune={},lastFind=0,songHits=null,songQ='';
@@ -299,10 +301,11 @@ function start(){
       <label class="check"><input type="checkbox" id="two" ${set().two?'checked':''}>Show 2 versions</label><select id="second" aria-label="Second version" ${set().two?'':'hidden'}>${vers().map(v=>`<option ${v===set().second?'selected':''}>${esc(v)}</option>`).join('')}</select></article>
       <article class="panel"><div class="ph"><h2>Pastor's timer</h2><span class="mono" id="tmS"></span></div><div class="time"><span id="tm"></span><span class="dim small" id="tmO"></span></div><div class="three"><button data-a="timer" id="tmB"></button><button data-a="plus5">+5 min</button><button data-a="treset">Reset</button></div></article>
       <article class="panel"><div class="ph"><h2>Projector</h2></div><div class="tiles" id="tiles"></div></article>
+      <article class="panel" id="share"></article>
       <article class="panel"><div class="ph"><h2>Next on stage</h2></div><div id="stagePrev" class="dim small"></div></article>
       <article class="panel"><div class="ph"><h2>Sunday Link</h2></div><p class="dim small" id="linkN" style="margin:0 0 10px"></p><div class="stack" style="gap:8px"><button data-a="qr">${ico('qr_code_2',20)}Show scan code</button><button data-a="link">${ico('content_copy',20)}Copy code</button></div></article>
     </aside></div>`;
-    drawVers();drawOrder();drawPane();drawHeard();drawCtl();drawTray();drawTiles();send();count();tick();
+    drawVers();drawOrder();drawPane();drawHeard();drawCtl();drawTray();drawTiles();drawShare();send();count();tick();
     $('#two').onchange=e=>{set().two=e.target.checked;$('#second').hidden=!set().two;save();send()};
     $('#second').onchange=e=>useVer('second',e.target.value);$('#more').onchange=e=>e.target.value&&useVer('version',e.target.value);$('#whole').onchange=e=>{set().whole=e.target.checked;save();send();drawTray()};
   }
@@ -374,6 +377,24 @@ function start(){
   let rehearse=false,lastMsg=null,saved=null;
   const memberLink=()=>set().link||(hosted?'':new URL('../personal/',location.href.split('#')[0]).href);
   function qr(text){const q=qrcode(0,'L');q.addData(text);q.make();const n=q.getModuleCount();let p='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))p+=`M${x+4} ${y+4}h1v1h-1z`;return{n,path:p}}
+  /* the church screen on members' phones */
+  let cast=null,castN=0,castS='',castK='',castPic={};
+  async function phonePic(id){if(castPic.id===id)return castPic;const b=await files.get(id),im=await createImageBitmap(b),k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const j=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return castPic={id,data:await j.arrayBuffer()}}
+  async function shareOut(o){
+    if(!cast)return;const base={k:'slide',church:set().church,topic:D().plan.topic},t=o.kind;let m;
+    if(t==='verse')m={type:t,label:o.label,cols:o.cols};else if(t==='song')m={type:t,label:songOf(live?.id)?.title||'',text:o.text};else if(t==='ann')m={type:t,label:o.title,text:o.body};
+    else if(t==='count')m={type:t,label:o.label,to:o.to};else if(t==='black')m={type:t};else if(t==='media')m={type:o.video?'video':'image',id:o.id};else m={type:'logo'};
+    const k=JSON.stringify(m);if(k===castK)return;castK=k;
+    if(m.type==='image'){try{const p=await phonePic(o.id);if(castK!==k||!cast)return;m={type:'image',img:p}}catch{m={type:'logo'}}}
+    cast.send({...base,...m})}
+  function drawShare(){const e=$('#share');if(!e)return;
+    e.innerHTML=`<div class="ph"><h2>Phones in church</h2>${cast?`<span class="badge ${castS==='on'?'live':''}">${castS==='on'?'Sharing':'Connecting'}</span>`:''}</div>${cast?`<p style="margin:0 0 10px"><b>${castN}</b> phone${castN===1?'':'s'} watching. Code <span class="mono" style="color:var(--ink)">${Live.pretty(set().liveCode)}</span></p><div class="stack" style="gap:8px"><button data-a="join">${ico('qr_code_2',20)}Show code on screen</button><button data-a="endcast">End sharing</button></div>`:`<p class="dim small" style="margin:0 0 10px">Members see the words and pictures from the big screen on their phones. No sound.</p><button data-a="startcast" style="width:100%">${ico('remote',20)}Start sharing</button>`}`}
+  function startCast(){
+    if(hosted){toast('Phones can only join from your own site, not here.');return}if(cast)return;
+    if(!Live.ok(set().liveCode)){set().liveCode=Live.newCode();save()}
+    castN=0;castS='wait';castK='';cast=Live.host(set().liveCode,{count:n=>{castN=n;drawShare()},state:s=>{castS=s;if(s==='fail'){endCast(true);toast('Sharing did not start. Check your internet and try again.')}else drawShare()}});
+    try{sessionStorage.setItem('rubix-sharing','1')}catch{}drawShare();if(!rehearse)send()}
+  function endCast(quiet){cast?.stop();cast=null;castN=0;castK='';try{sessionStorage.removeItem('rubix-sharing')}catch{}drawShare();if(live?.type==='join')go({type:'logo'});if(!quiet)toast('Sharing has ended. The screen is off on every phone.')}
   function setRehearse(on){
     if(on)saved={live,black,timer};else if(saved){({live,black,timer}=saved);saved=null}
     rehearse=on;document.body.classList.toggle('rehearse',on);draw();toast(on?'Rehearsal is on. The projector stays as it is.':'Rehearsal ended. You are live again.');
@@ -409,7 +430,7 @@ function start(){
   const close=()=>{full?.remove();full=null;if(document.fullscreenElement)document.exitFullscreen()};
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&full)close()});
 
-  const ACT={follow:toggleFollow,tune:()=>{if(tune){const t=tune;tune=null;tab='song';preview({type:'song',id:t.id,n:t.n});drawDock();drawHeard()}},take,remote,rehearse:()=>setRehearse(!rehearse),qr:()=>{if(!D().log.some(l=>l.type==='verse'))return toast('Send a scripture live first.');if(!memberLink()){toast('Add the address of your Personal app in Settings first.');return}preview({type:'qr'});toast('The scan code is in Preview. Press Space to show it.')},next:()=>move(1),back:()=>move(-1),accept:()=>accept(0),dismiss,out:()=>openWin('output'),stage:()=>openWin('stage'),
+  const ACT={startcast:startCast,endcast:()=>endCast(),join:()=>{preview({type:'join'});toast('The code is in Preview. Press Space to show it.')},follow:toggleFollow,tune:()=>{if(tune){const t=tune;tune=null;tab='song';preview({type:'song',id:t.id,n:t.n});drawDock();drawHeard()}},take,remote,rehearse:()=>setRehearse(!rehearse),qr:()=>{if(!D().log.some(l=>l.type==='verse'))return toast('Send a scripture live first.');if(!memberLink()){toast('Add the address of your Personal app in Settings first.');return}preview({type:'qr'});toast('The scan code is in Preview. Press Space to show it.')},next:()=>move(1),back:()=>move(-1),accept:()=>accept(0),dismiss,out:()=>openWin('output'),stage:()=>openWin('stage'),
     timer:()=>{timer=timer.at?{at:0,min:timer.min,used:(timer.used||0)+(Date.now()-timer.at)/1000}:{...timer,at:Date.now()};tick();send()},plus5:()=>{timer={...timer,min:timer.min+5};tick();send()},treset:()=>{timer={at:0,min:+set().sermon,used:0};tick();send()},
     link:()=>D().log.some(l=>l.type==='verse')?copy(code(),'Copied. Members paste it in Notes on their phone.'):toast('Send a scripture live first.'),
     logo:()=>go({type:'logo'}),black:()=>{black=!black;if(!black&&live?.type==='song')follow(live);send();drawDock()},lower:()=>{lower=!lower;if(prev)prev={...prev,lower};send();drawDock()}};
@@ -520,11 +541,13 @@ function start(){
     <label class="check"><input type="checkbox" id="c-follow" ${s.follow!==false?'checked':''}>Follow the singing and change lyric slides by itself. Back and Next always work.</label>
     <label class="check"><input type="checkbox" id="c-voice" ${s.voice?'checked':''}>Move slides when the preacher says "next slide" or "next verse"</label>
     <label class="check"><input type="checkbox" id="c-green" ${s.green?'checked':''}>Green behind lower thirds, for OBS chroma key</label>
+    ${s.liveCode?`<div class="row"><span class="grow">Code for members' phones: <b>${Live.pretty(s.liveCode)}</b><br><span class="dim small">It stays the same, so members scan once. Make a new one if it reaches the wrong people.</span></span><button id="c-new">New code</button></div>`:''}
     <h3 style="margin-top:14px">Bible versions</h3><p class="dim" style="margin:0">KJV, BSB, WEB, ASV and YLT are included in full and free to use. For NIV, choose NIV on the Live screen and add the verses your pastor uses. If you have a publisher's permission for a full version, add it here as a text file with one verse on each line, like this: John 3:16 then a space and the verse.</p>
     ${D().versions.map(v=>`<div class="row"><span class="grow">${esc(v)}</span><button class="bare" data-rv="${esc(v)}">Remove</button></div>`).join('')}
     <div class="row wrap"><input id="vn" placeholder="Short name, such as TWI" aria-label="Version short name" maxlength="8" style="flex:1 1 180px"><input type="file" id="vf" accept=".txt,.csv,.tsv" aria-label="Bible text file" style="flex:1 1 220px"></div></div>`;
     for(const k of['church','lang','fx','lines','sermon'])$('#c-'+k).onchange=e=>{let v=e.target.value;if(k==='lines'||k==='sermon')v=Math.max(1,+v||1);s[k]=v;if(k==='sermon'&&!timer.at)timer.min=v;save()};
     Rubix.install.bind(draw);
+    if($('#c-new'))$('#c-new').onclick=()=>{const on=!!cast;if(on)endCast(true);s.liveCode=Live.newCode();save();vSetup();if(on)startCast();toast('New code made. Members need to scan again.')};
     if($('#c-hub'))$('#c-hub').onclick=Rubix.leave;
     $('#c-theme').onchange=e=>{s.theme=e.target.value;save();UI.theme(s.theme);draw()};
     $('#c-link').onchange=e=>{let v=e.target.value.trim();if(v&&!/^https?:\/\//.test(v))v='https://'+v;s.link=v.split('#')[0];e.target.value=s.link;save()};
@@ -537,6 +560,7 @@ function start(){
   }
 
   prev={type:'verse',i:SC.parse('John 3:16')[0].start};live={type:'logo'};draw();
+  try{if(!hosted&&sessionStorage.getItem('rubix-sharing'))startCast()}catch{}
   (async()=>{try{await Promise.all([Rubix.bible('KJV'),Rubix.bible('BSB')]);
     await Promise.all([set().version,set().second].map(v=>Rubix.bible(v).catch(()=>{})));
     for(const v of new Set(['NIV',...D().versions])){const a=await files.get('bible-'+v).catch(()=>null);if(a)RUBIX_BIBLE[v]=a}

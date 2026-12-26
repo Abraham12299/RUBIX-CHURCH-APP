@@ -14,7 +14,7 @@ On a phone, open https://abraham12299.github.io/RUBIX-CHURCH-APP/personal/ in Ch
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-11'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-12'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. F pauses or resumes following the singing. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
@@ -26,6 +26,11 @@ Connect the projector as an extended display, press "Projector", drag the window
 Add each song once in Songs: paste the words, or choose Word (.docx), PowerPoint (.pptx) or text files. A blank line, or a line like Verse 1 or Chorus, starts a new part. Only add lyrics your church has the right to show.
 
 Press Listen. When the app recognises a song it puts it in Preview, and nothing shows until you press Send live. After that the slides follow the singing. Back and Next always work, and the app carries on from where you moved. It hears best with sound from the lead singer's microphone going into the laptop.
+
+## The church screen on phones
+In Media Team, press Start sharing under Phones in church, then Show code on screen and Space. Members scan once with their camera, or type the code in Personal, Profile. After that a Live in church card appears on their Home by itself whenever sharing is on. They can leave and join again. Words, pictures and countdowns are shown, with no sound. For a video they see a note. End sharing turns it off on every phone.
+
+Phones only watch. Nothing from a member's notebook is sent. The laptop and phones need internet, because the free PeerJS service introduces them to each other. It is meant for about 30 phones and stops at 80.
 
 ## Bibles
 KJV, BSB, WEB (British Edition), ASV and YLT are included in full and free to use. World English Bible is a trademark of eBible.org.
@@ -55,6 +60,7 @@ Media Team, in Chrome on the laptop
 - [ ] Rehearse: send slides and check that the projector does not change
 - [ ] Show scan code, press Space, scan it with a phone
 - [ ] Add one song, sing it, send it live and watch the slides follow. Press Back and Next while singing
+- [ ] Start sharing, scan the code with two or three phones on the church Wi-Fi, and send a verse, a song and a picture
 - [ ] Type a song title in the search box
 - [ ] Announcements: paste a testimony and show it
 
