@@ -78,10 +78,10 @@ function vHome(){
   const sample=[...D().notes,...D().gifts,...D().prayers].some(x=>x.sample);
   $('#app').innerHTML=`<div class="row" style="align-items:flex-start"><div class="grow"><p class="dim" style="margin:0 0 2px">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</p><h1>${tw('Good '+(h<12?'morning':h<17?'afternoon':'evening'))}${set().name?', '+esc(set().name):''}</h1></div><button class="sq small" id="mode" aria-label="Change between dark and light">${ico(UI.isDark()?'light_mode':'dark_mode',24)}</button></div>
   <section class="card" id="cast" hidden></section>
-  <section id="votd"><div class="row"><h3 class="grow">Verse of the day</h3><button id="share">${ico('share',20)}Share</button></div><p>${esc(vtext(v))}</p><span class="ref">${v.label} ${set().ver}</span></section>
+  <section id="votd" class="${vtext(v).length>190?'long':''}"><div class="row"><h2 class="grow">Verse of the day</h2><button id="share" class="sq" aria-label="Share this verse">${ico('share',22)}</button></div><p>${esc(vtext(v))}</p><div class="row"><span class="ref grow">${v.label} ${set().ver}</span><button id="vw">Write about it</button></div></section>
+  <div class="quick"><button class="go" id="np">${ico('edit_note',28)}New page</button><button id="jr">${ico('route',28)}Journey</button><button id="qg">${ico('volunteer_activism',28)}Giving</button></div>
   ${inst?`<section class="card" id="inst"><h3>Put this app on your phone</h3><p class="dim">It opens like any other app and works without internet. Do this before you start writing.</p>${Rubix.install.html()}<button class="text" id="inNo">Not now</button></section>`:''}
-  ${s?`<section class="card soft"><h3>From Sunday's sermon</h3><p>${esc(mi>=0?s.messages[mi]||s.summary:s.summary)}</p><p class="dim sm">${esc(s.topic)}${mi>=0?', day '+(mi+1)+' of 5':''}</p></section>`:''}
-  <button class="go wide" id="jr" style="margin:22px 0">Start a journey${ico('arrow_forward')}</button>
+  <h2>Today</h2>${s&&!locked()?`<article class="paper strip"><h3>From Sunday's sermon</h3><p class="ink">${esc(mi>=0?s.messages[mi]||s.summary:s.summary)}</p><p class="ln"><button id="so">${esc(s.topic)}</button>${mi>=0?`<span class="dim">Day ${mi+1} of 5</span>`:''}</p></article>`:''}
   <div class="list"><button id="rd"><span class="grow"><b>${done?'You have read today':"Today's reading"}</b><br><span class="dim sm">${done?D().read.n%89+' of 89 Gospel chapters':p.name}${streak()?', '+streak()+' day'+(streak()>1?'s':'')+' in a row':''}</span></span>${ico(done?'check':'chevron_right',26)}</button>
   ${give?`<button id="gv"><span class="grow"><b>Record your giving</b></span>${ico('chevron_right',26)}</button>`:''}</div>
   ${due.length?`<h2>To do</h2><div class="list">${due.map(t=>`<label class="check"><input type="checkbox" data-n="${t.n.id}" data-i="${t.i}"><span>${esc(t.t)}<br><span class="dim sm">${t.due?(t.due<today()?'Was due ':'Due ')+nice(t.due):esc(t.n.topic)}</span></span></label>`).join('')}</div>`:''}
@@ -89,7 +89,7 @@ function vHome(){
   castCard();
   if(inst){Rubix.install.bind(draw);$('#inNo').onclick=()=>{try{localStorage.setItem('rubix-install-later','1')}catch{}draw()}}
   $('#mode').onclick=()=>{set().theme=UI.isDark()?'light':'dark';save();draw()};
-  $('#jr').onclick=()=>go('journey');$('#rd').onclick=()=>go('home','read');$('#share').onclick=()=>shareVerse(v);if(give)$('#gv').onclick=()=>go('giving','gift');
+  $('#jr').onclick=()=>go('journey');$('#np').onclick=()=>edit({},'body');$('#qg').onclick=()=>go('giving');$('#vw').onclick=()=>edit({scr:v.label},'body');if($('#so'))$('#so').onclick=()=>edit(s);$('#rd').onclick=()=>go('home','read');$('#share').onclick=()=>shareVerse(v);if(give)$('#gv').onclick=()=>go('giving','gift');
   $('#app').querySelectorAll('[data-n]').forEach(c=>c.onchange=()=>{D().notes.find(n=>n.id===c.dataset.n).todo[c.dataset.i].done=true;save();toast('Well done.');setTimeout(()=>view==='home'&&!sub&&draw(),500)});
   if(sample)$('#clr').onclick=()=>{for(const k of['notes','gifts','prayers'])D()[k]=D()[k].filter(x=>!x.sample);save();draw();toast('Samples cleared. This is all yours now.')};
 }

@@ -14,7 +14,7 @@ On a phone, open https://abraham12299.github.io/RUBIX-CHURCH-APP/personal/ in Ch
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-12'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-13'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. F pauses or resumes following the singing. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
