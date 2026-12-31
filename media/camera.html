@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>RUBIX phone camera</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0B0C0A"><link rel="icon" href="icon.svg"><link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:#000;color:#F4F6EF;font:500 17px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain}
+#top{position:fixed;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));background:#000c;border-radius:8px;padding:8px 14px;font-weight:600;max-width:calc(100% - 32px)}#top.on{background:#DC2626}
+#bar{position:fixed;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+button,input{font:600 17px/1.2 Archivo,Inter,sans-serif;min-height:58px;border-radius:12px;padding:0 18px;border:1px solid #8D927F;background:#0B0C0Ae0;color:#F4F6EF}button{cursor:pointer;flex:1;max-width:220px}.go{background:#BFFF00;border-color:#BFFF00;color:#000}
+#hello{position:fixed;inset:0;display:grid;place-content:center;gap:16px;padding:24px;background:#0B0C0A}#hello>*{max-width:420px;width:100%;margin:0}h1{font:700 30px/1.15 Archivo,sans-serif}label{display:grid;gap:8px;font-size:15px;color:#B4B8A9}input{background:#1A1D16;font-family:Inter,sans-serif;font-weight:500;color:#F4F6EF}p{color:#B4B8A9}#hello .go{max-width:420px}[hidden]{display:none!important}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style></head><body>
+<video id="v" autoplay muted playsinline></video><div id="top" role="status" hidden></div>
+<div id="bar" hidden><button id="flip">Turn camera</button><button id="mic" aria-pressed="false">Send sound</button><button id="stop">Stop</button></div>
+<div id="hello"><h1>Phone camera</h1><p id="msg">This phone becomes a camera for the church laptop. Turn it sideways and keep this page open.</p><label>Name for this camera<input id="name" maxlength="30" placeholder="Side camera"></label><button class="go" id="go">Start</button></div>
+<script src="peerjs.js"></script><script>
+const $=s=>document.getElementById(s),key=location.hash.slice(1),get=k=>{try{return localStorage.getItem(k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let id=get('rubix-cam-id');if(!id){id=Math.random().toString(36).slice(2,12);put('rubix-cam-id',id)}
+let st=null,peer=null,call=null,face='environment',mic=false,run=false,lock=null,again=0,good=0;$('name').value=get('rubix-cam-name')||'';
+if(!/^rubix-cam-[a-z0-9]{14}$/.test(key)){$('msg').textContent='Scan the code in Studio on the church laptop to use this page.';$('go').hidden=true;document.querySelector('label').hidden=true}
+const say=(t,on)=>{$('top').hidden=false;$('top').textContent=t;$('top').className=on?'on':''};
+async function cam(){const n=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:mic?{echoCancellation:false,autoGainControl:false,noiseSuppression:false}:false});st?.getTracks().forEach(t=>t.stop());st=n;$('v').srcObject=n;$('v').style.transform=face==='user'?'scaleX(-1)':'';n.getVideoTracks()[0].onended=()=>run&&cam().then(dial).catch(()=>say('The camera stopped. Press Stop, then Start.'))}
+function dial(){clearTimeout(again);if(!run||!peer||peer.destroyed)return;if(peer.disconnected){try{peer.reconnect()}catch{}again=setTimeout(dial,3000);return}call?.close();say('Connecting to the laptop');
+  const c=call=peer.call(key,st,{metadata:{id,name:$('name').value.trim()||'Phone camera'}});if(!c){again=setTimeout(dial,3000);return}const t0=Date.now();good=0;
+  const w=setInterval(()=>{if(c!==call||!run)return clearInterval(w);const x=c.peerConnection?.connectionState;if(x==='connected'&&!good){good=1;say('Connected. The laptop has this picture',true);tune(c.peerConnection)}else if((x==='failed'||x==='closed'||(x==='disconnected'&&good))||(!good&&Date.now()-t0>9000)){clearInterval(w);say('Trying to connect again');again=setTimeout(dial,1500)}},700);
+  c.on('close',()=>{if(c===call&&run){say('Trying to connect again');clearTimeout(again);again=setTimeout(dial,2500)}})}
+function tune(pc){for(const s of pc.getSenders())if(s.track?.kind==='video'){const p=s.getParameters();if(p.encodings?.[0]){p.encodings[0].maxBitrate=3500000;p.degradationPreference='balanced';s.setParameters(p).catch(()=>{})}}}
+const awake=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch{}};
+$('go').onclick=async()=>{put('rubix-cam-name',$('name').value.trim());try{await cam()}catch(e){$('msg').textContent=e.name==='NotAllowedError'?'The camera is blocked. Allow it for this page in your browser settings, then press Start again.':'The camera did not start. Close other apps that use it, then press Start again.';return}
+  run=true;$('hello').hidden=true;$('bar').hidden=false;awake();say('Connecting to the laptop');if(!peer||peer.destroyed){peer=new Peer(window.RUBIX_PEER||{});peer.on('open',dial);peer.on('disconnected',()=>setTimeout(()=>run&&peer&&!peer.destroyed&&peer.disconnected&&peer.reconnect(),2500));peer.on('error',e=>{if(!run)return;if(e.type==='peer-unavailable')say('Waiting for Studio on the laptop');else if(e.type==='network')say('No internet. Trying again');clearTimeout(again);again=setTimeout(dial,3500)})}else dial()};
+$('flip').onclick=async()=>{face=face==='user'?'environment':'user';try{st.getTracks().forEach(t=>t.stop());await cam()}catch{face=face==='user'?'environment':'user';await cam().catch(()=>{})}dial()};
+$('mic').onclick=async()=>{mic=!mic;try{await cam()}catch{mic=false;say('The microphone is blocked on this phone');return}$('mic').textContent=mic?'Stop sound':'Send sound';$('mic').setAttribute('aria-pressed',mic);dial()};
+$('stop').onclick=()=>{run=false;clearTimeout(again);call?.close();call=null;peer?.destroy();peer=null;st?.getTracks().forEach(t=>t.stop());st=null;lock?.release?.();$('top').hidden=true;$('bar').hidden=true;$('hello').hidden=false};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&run){awake();if(call?.peerConnection?.connectionState!=='connected')dial()}});
+</script></body></html>
