@@ -14,7 +14,7 @@ On a phone, open https://abraham12299.github.io/RUBIX-CHURCH-APP/personal/ in Ch
 ## Changing files
 Keep the `media`, `personal`, `fonts` and `pictures` folders as they are. If you upload by hand, drag the whole folders in, not the files inside them. Files uploaded without their folders stop the projector window, the scan code and the phone remote.
 
-When an app changes, raise the number in `const C='rubix-media-14'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
+When an app changes, raise the number in `const C='rubix-media-16'` in `media/sw.js`, or the same line in `personal/sw.js`, so phones fetch the new version.
 
 ## Media Team keys
 Space sends live. Left and right arrows move. F pauses or resumes following the singing. B is black screen. L is logo. / is search. 1, 2 or 3 picks a verse. Esc dismisses.
@@ -32,17 +32,20 @@ In Media Team, press Start sharing under Phones in church, then Show code on scr
 
 Phones only watch. Nothing from a member's notebook is sent. The laptop and phones need internet, because the free PeerJS service introduces them to each other. It is meant for about 30 phones and stops at 80.
 
-## Studio: cameras, microphones, recording and live streaming
-Open Media Team, Studio, and press Turn on Studio. It runs in Chrome or Edge on the laptop, with nothing to install.
+## Media Team is the studio
+Media Team opens on one studio screen, laid out the way OBS users know. It runs in Chrome or Edge, with nothing to install.
 
-- Pictures: add USB cameras, an HDMI camera through a USB capture stick, a phone as a camera, the computer screen, or a file from Media.
-- Phone camera: scan the code with the phone and press Start. The laptop and phone need internet to find each other, and work best on the same Wi-Fi. The code is a key, so show it only to your team.
-- Sound: add microphones or the church sound desk through USB. Each has volume, mute, noise clean-up and a delay to match the lips.
-- Scenes: click one, or press 1 to 9. The verse or song that is live appears over the camera by itself.
-- Record: saved on the laptop every 3 seconds. Press Save file afterwards. A cut-off recording can still be saved.
-- Go live: paste a WHIP address from a streaming service. It is kept on that laptop only. An RTMP address does not work in a browser.
-- Picture window: a clean window to share in Zoom, Meet or a browser studio, if a service has no WHIP address.
-- Show on projector: puts the Studio picture on the projector in place of the slides.
+- Scenes, Sources, Audio Mixer, Scene Transitions and Controls are along the bottom. Preview and Program appear in Studio Mode.
+- Verses and lyrics, the order of service, and tools such as the timer and phones are on the right.
+- Sources: press + for a camera, phone camera, microphone, screen, image, video, text, color, verses, speaker's name or church name. Drag to move, pull a corner to resize, hold Shift to stretch, hold Ctrl to stop snapping. Right-click for more.
+- The first camera you add goes into every ready-made camera scene by itself.
+- Without Studio Mode, clicking a scene puts it live at once. With Studio Mode, it waits in Preview until you press Transition.
+- Keys: 1 to 9 choose a scene, Space sends the next verse or lyric, the arrows move through verses and songs, B is the black screen.
+- Program to projector puts the finished picture on the big screen. Otherwise the projector shows slides only.
+- Start Recording saves to the laptop every 3 seconds. Recordings lists them, with Save file. A cut-off recording can still be saved.
+- Start Streaming needs a WHIP address, for example from Restream. An rtmp server and key do not work in a browser. The address is kept on that laptop only.
+- Picture Window is a clean window to share in Zoom, Meet or a browser studio. A web app cannot add a virtual camera.
+- Phone cameras: scan the code and press Start. The code is a key, so show it only to your team.
 
 The picture is 1280 by 720 at 30 frames a second.
 
@@ -75,7 +78,7 @@ Media Team, in Chrome on the laptop
 - [ ] Show scan code, press Space, scan it with a phone
 - [ ] Add one song, sing it, send it live and watch the slides follow. Press Back and Next while singing
 - [ ] Start sharing, scan the code with two or three phones on the church Wi-Fi, and send a verse, a song and a picture
-- [ ] Studio: add a camera and a microphone, click each scene, and send a verse while the camera is on
+- [ ] Studio: add a camera and a microphone, click each scene, try Studio Mode, and send a verse while the camera is on
 - [ ] Studio: record two minutes, press Save file, and play it back
 - [ ] Studio: connect a phone camera on the church Wi-Fi and leave it on for 20 minutes
 - [ ] Studio: make a private test stream and watch it on another phone for 10 minutes

@@ -276,7 +276,7 @@ function start(){
   $('#micBtn').onclick=()=>listen(!want);
 
   /* drawing */
-  const VIEWS={live:'Live',studio:'Studio',songs:'Songs',plan:'Planner',media:'Media',archive:'Services',setup:'Settings'};
+  const VIEWS={live:'Studio',songs:'Songs',plan:'Planner',media:'Media',archive:'Services',setup:'Settings'};
   function drawNav(){$('#nav').innerHTML=Object.entries(VIEWS).map(([k,v])=>`<button data-v="${k}" class="${k===view?'on':''}">${v}</button>`).join('')}
   $('#nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;draw()}};
   window.draw=draw;
@@ -284,20 +284,23 @@ function start(){
   UI.theme(set().theme,()=>$('#mode').innerHTML=ico(UI.isDark()?'light_mode':'dark_mode'));
   $('#mode').onclick=()=>{set().theme=UI.isDark()?'light':'dark';save();UI.theme(set().theme);draw()};
   let here=0;
-  function draw(){lastLive='';drawNav();drawDock();$('#mode').innerHTML=ico(UI.isDark()?'light_mode':'dark_mode');({live:vLive,studio:Studio.draw,songs:vSongs,plan:vPlan,media:vMedia,archive:vArchive,setup:vSetup})[view]()}
+  let wd='words';
+  function draw(){lastLive='';$('#app').append($('#dock'));drawNav();drawDock();$('#mode').innerHTML=ico(UI.isDark()?'light_mode':'dark_mode');({live:vLive,songs:vSongs,plan:vPlan,media:vMedia,archive:vArchive,setup:vSetup})[view]()}
 
   const onAir=()=>!!full||Date.now()-here<5000;
   function vLive(){
-    $('#main').innerHTML=`<div id="live">
-    <aside id="order" class="panel"><div class="tabs2" role="tablist"><button role="tab" data-pane="order">Service<span class="num" id="ocount"></span></button><button role="tab" data-pane="said">What was said</button></div><div id="pOrder"><h2 class="vh">Order of service</h2><ol></ol></div><div id="pSaid"></div></aside>
-    <section id="mid">
-      <div id="screens"><article class="panel screen"><div class="cap"><span class="badge">Preview</span><span class="mono" id="pvName"></span></div><div class="slide" id="pv"></div></article>
-      <article class="panel screen isl"><div class="cap"><span class="badge live">Live</span><span class="mono" id="lvName"></span></div><div class="slide" id="lv"></div></article></div>
+    $('#main').innerHTML=`<div id="live"><section id="stView" aria-label="Picture"></section>
+    <aside id="wd" class="panel"><div class="wtabs" role="tablist" aria-label="Side panel"><button role="tab" data-wd="words">Verses and lyrics</button><button role="tab" data-wd="order">Service</button><button role="tab" data-wd="side">Tools</button></div>
+    <div id="order" data-wp="order"><div class="tabs2" role="tablist"><button role="tab" data-pane="order">Service<span class="num" id="ocount"></span></button><button role="tab" data-pane="said">What was said</button></div><div id="pOrder"><h2 class="vh">Order of service</h2><ol></ol></div><div id="pSaid"></div></div>
+    <section id="mid" data-wp="words">
+      <article class="panel" id="heard"></article>
+      <div id="screens"><article class="panel screen"><div class="cap"><span class="lab">Next words</span><span class="mono" id="pvName"></span></div><div class="slide" id="pv"></div></article>
+      <article class="panel screen isl"><div class="cap"><span class="lab">On screen</span><span class="mono" id="lvName"></span></div><div class="slide" id="lv"></div></article></div>
       <button class="go" id="takeBtn" data-a="take">${ico('send')}Send live<kbd>Space</kbd></button>
       <div id="ctl" hidden></div>
-      <article class="panel" id="heard"></article><article class="panel" id="tray"></article>
+      <article class="panel" id="tray"></article>
     </section>
-    <aside id="side">
+    <div id="side" data-wp="side">
       <article class="panel"><div class="ph"><h2>Bible version</h2></div><div id="vers"></div><select id="more" aria-label="More Bible versions" style="margin-top:8px"></select>
       <label class="check" style="margin-top:6px"><input type="checkbox" id="whole" ${set().whole!==false?'checked':''}>Show a passage together</label>
       <label class="check"><input type="checkbox" id="two" ${set().two?'checked':''}>Show 2 versions</label><select id="second" aria-label="Second version" ${set().two?'':'hidden'}>${vers().map(v=>`<option ${v===set().second?'selected':''}>${esc(v)}</option>`).join('')}</select></article>
@@ -306,7 +309,9 @@ function start(){
       <article class="panel" id="share"></article>
       <article class="panel"><div class="ph"><h2>Next on stage</h2></div><div id="stagePrev" class="dim small"></div></article>
       <article class="panel"><div class="ph"><h2>Sunday Link</h2></div><p class="dim small" id="linkN" style="margin:0 0 10px"></p><div class="stack" style="gap:8px"><button data-a="qr">${ico('qr_code_2',20)}Show scan code</button><button data-a="link">${ico('content_copy',20)}Copy code</button></div></article>
-    </aside></div>`;
+    </div></aside><section id="docks"></section><div id="stStat"></div></div>`;
+    $('#tray').before($('#dock'));const wp=()=>{document.querySelectorAll('[data-wp]').forEach(e=>e.hidden=e.dataset.wp!==wd);document.querySelectorAll('[data-wd]').forEach(b=>{b.setAttribute('aria-selected',b.dataset.wd===wd);b.classList.toggle('on',b.dataset.wd===wd)})};wp();document.querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>{wd=b.dataset.wd;wp()});
+    Studio.mount();
     drawVers();drawOrder();drawPane();drawHeard();drawCtl();drawTray();drawTiles();drawShare();send();count();tick();
     $('#two').onchange=e=>{set().two=e.target.checked;$('#second').hidden=!set().two;save();send()};
     $('#second').onchange=e=>useVer('second',e.target.value);$('#more').onchange=e=>e.target.value&&useVer('version',e.target.value);$('#whole').onchange=e=>{set().whole=e.target.checked;save();send();drawTray()};
@@ -322,7 +327,7 @@ function start(){
       <form class="row" id="findF" style="margin-top:12px"><input id="find" placeholder="John 3:16, a quote, or a song title" aria-label="Find a verse or song" autocomplete="off"><button>${ico('search',20)}Find<kbd>/</kbd></button></form>
       ${songHits?.length?`<div class="row wrap" style="margin-top:12px"><span class="dim small">Songs</span>${songHits.map(x=>`<button data-sp="${x.id}">${ico('music_note',18)}${esc(x.title)}</button>`).join('')}</div>`:''}
       ${pend&&!pend.sure?`<div id="opts"><div class="row"><span class="grow">Not sure which verse. Pick one or search.</span><button class="bare" data-a="dismiss">Dismiss<kbd>Esc</kbd></button></div>${pend.hits.map((x,n)=>`<button data-opt="${n}"><kbd>${n+1}</kbd><b>${esc(x.label)}</b><span>${esc(SC.text(SC.fromIndex(x.i),x.ver))}</span><span class="mono">${Math.round(x.score*100)}%</span></button>`).join('')}</div>`:''}`;
-    $('#find').value=typed;if(had)$('#find').focus();
+    $('#find').value=typed;if(had)$('#find').focus();$('[data-wd=words]')?.classList.toggle('hot',!!pend);
     $('#findF').onsubmit=e=>{e.preventDefault();const v=$('#find').value.trim();if(!v)return;$('#find').blur();pend=null;tune=null;songHits=null;
       if(!SC.parse(v).length){const L=Follow.lookup(v,D().songs);if(L.length){const t=Follow.norm(L[0].title).join(' '),q=Follow.norm(v).join(' ');if(t.startsWith(q)&&(L.length===1||t===q)){pickSong(L[0].id);drawHeard();return}songHits=L.slice(0,5);const k=SC.search(v,3);if(ready&&k.length&&k[0].score>=.4)detect(v,true);else drawHeard();return}}
       detect(v,true)};
@@ -456,14 +461,15 @@ function start(){
   function key(k){
     if(k===' '||k==='Spacebar'){take();return 1}if(k==='ArrowRight'||k==='PageDown'){move(1);return 1}if(k==='ArrowLeft'||k==='PageUp'){move(-1);return 1}
     if(k==='Escape'){full?close():dismiss();return 1}if(/^[1-3]$/.test(k)&&pend&&!pend.sure){accept(k-1);return 1}
+    if(Studio.key(k))return 1;
     if(/^b$/i.test(k)){ACT.black();return 1}if(/^l$/i.test(k)){ACT.logo();return 1}if(/^f$/i.test(k)&&live?.type==='song'){toggleFollow();return 1}if(k==='/'){$('#find')?.focus();return 1}
   }
-  addEventListener('keydown',e=>{if(view!=='live'||e.ctrlKey||e.metaKey||e.altKey)return;const a=document.activeElement;
+  addEventListener('keydown',e=>{if(view!=='live'||e.ctrlKey||e.metaKey||e.altKey||$('dialog[open],#ctx'))return;const a=document.activeElement;
     if(/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='checkbox'){if(e.key==='Escape')a.blur();return}
     if(e.key===' '&&a.tagName==='BUTTON')return; if(key(e.key))e.preventDefault()});
   chan?.addEventListener('message',e=>{if(e.data.type==='here'){const was=onAir();here=Date.now();if(!was)tick()}if(e.data.type==='hello'){if(rehearse)chan.postMessage(lastMsg||{type:'state',live:{kind:'logo',church:set().church},fx:'',now:'',next:'',timer});else send()}if(e.data.type==='key'&&view==='live'&&e.data.key!=='/')key(e.data.key)});
   Studio.init({D,set,save,toast,qr,send,move,view:()=>view,onAir,openOut:()=>openWin('output'),now:()=>rehearse?'Rehearsal is on':black?'Black screen':name(live)==='Empty'?'Nothing yet':live.type==='song'?name(live)+', '+(live.n+1):name(live)});
-  $('#stChip').onclick=()=>{view='studio';draw()};
+  $('#stChip').onclick=()=>{view='live';draw()};
   function tick(){$('#clock').textContent=new Date().toTimeString().slice(0,5);
     const t=$('#tm');if(t){const l=tleft(timer);t.textContent=mmss(l);t.className=l<0?'over':'';$('#tmO').textContent='of '+timer.min+' min';$('#tmS').textContent=timer.at?'Running':timer.used?'Paused':'Ready';$('#tmB').textContent=timer.at?'Pause':timer.used?'Continue':'Start'}
     const A=$('#air'),on=onAir();A.className='badge'+(on&&!rehearse?' live':'');A.textContent=rehearse?'Rehearsal':on?'Projector on':'Projector off';if(tick.on!==on){tick.on=on;drawTiles()}
